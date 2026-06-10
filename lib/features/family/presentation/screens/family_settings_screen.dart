@@ -47,7 +47,7 @@ class _FamilySettingsScreenState extends ConsumerState<FamilySettingsScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Text('Aucune famille configuree'),
+                  const Text('Aucune famille configurée'),
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () => context.go(AppRoutes.familySetup),
@@ -88,7 +88,7 @@ class _FamilySettingsScreenState extends ConsumerState<FamilySettingsScreen> {
               const SizedBox(height: 24),
 
               // Meal settings
-              _buildSectionTitle('Repas a planifier'),
+              _buildSectionTitle('Repas à planifier'),
               const SizedBox(height: 8),
               _buildMealSettings(family),
               const SizedBox(height: 24),
@@ -141,13 +141,13 @@ class _FamilySettingsScreenState extends ConsumerState<FamilySettingsScreen> {
                   ? AppColors.darkPrimary
                   : AppColors.primaryMedium,
             ),
-            title: const Text('Theme'),
+            title: const Text('Thème'),
             subtitle: Text(
               themeMode == ThemeMode.dark
                   ? 'Mode sombre'
                   : themeMode == ThemeMode.light
                       ? 'Mode clair'
-                      : 'Automatique (systeme)',
+                      : 'Automatique (système)',
             ),
             trailing: SegmentedButton<ThemeMode>(
               segments: const [
@@ -219,7 +219,7 @@ class _FamilySettingsScreenState extends ConsumerState<FamilySettingsScreen> {
                     if (family.inviteCode != null) {
                       Clipboard.setData(ClipboardData(text: family.inviteCode!));
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Code copie!')),
+                        const SnackBar(content: Text('Code copié!')),
                       );
                     }
                   },
@@ -351,13 +351,13 @@ class _FamilySettingsScreenState extends ConsumerState<FamilySettingsScreen> {
                   value: isPickyEater,
                   onChanged: (v) => setState(() => isPickyEater = v),
                   title: const Text('Mangeur difficile'),
-                  subtitle: const Text('Exclure certains ingredients'),
+                  subtitle: const Text('Exclure certains ingrédients'),
                   contentPadding: EdgeInsets.zero,
                 ),
                 if (isPickyEater) ...[
                   const SizedBox(height: 8),
                   const Text(
-                    'Ingredients a eviter',
+                    'Ingrédients à éviter',
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                   const SizedBox(height: 8),
@@ -501,7 +501,7 @@ class _FamilySettingsScreenState extends ConsumerState<FamilySettingsScreen> {
         ),
         const SizedBox(height: 4),
         Text(
-          'Desactivez les repas que vous ne planifiez pas',
+          'Désactivez les repas que vous ne planifiez pas',
           style: TextStyle(
             fontSize: 12,
             color: context.colorTextHint,
@@ -647,7 +647,7 @@ class _FamilySettingsScreenState extends ConsumerState<FamilySettingsScreen> {
             value: settings.notificationsEnabled,
             onChanged: (value) => _toggleNotifications(family, value),
             title: const Text('Activer les rappels'),
-            subtitle: const Text('Recevoir une notification si un repas n\'est pas planifie'),
+            subtitle: const Text('Recevoir une notification si un repas n\'est pas planifié'),
             secondary: const Icon(Icons.notifications_outlined),
           ),
           if (settings.notificationsEnabled) ...[
@@ -693,7 +693,7 @@ class _FamilySettingsScreenState extends ConsumerState<FamilySettingsScreen> {
       if (!granted) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Permission refusee pour les notifications')),
+            const SnackBar(content: Text('Permission refusée pour les notifications')),
           );
         }
         return;
@@ -792,7 +792,7 @@ class _FamilySettingsScreenState extends ConsumerState<FamilySettingsScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Partagez ce code avec la personne a inviter:'),
+            const Text('Partagez ce code avec la personne à inviter:'),
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(16),
@@ -821,7 +821,7 @@ class _FamilySettingsScreenState extends ConsumerState<FamilySettingsScreen> {
                     Clipboard.setData(ClipboardData(text: code));
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content: Text('Code copie!'),
+                        content: Text('Code copié!'),
                         backgroundColor: AppColors.success,
                       ),
                     );
@@ -837,7 +837,7 @@ class _FamilySettingsScreenState extends ConsumerState<FamilySettingsScreen> {
                       ShareParams(
                         text: 'Rejoins notre famille "$familyName" sur Popote!\n\n'
                             'Code d\'invitation: $code\n\n'
-                            'Telecharge l\'app et entre ce code pour nous rejoindre.',
+                            'Télécharge l\'app et entre ce code pour nous rejoindre.',
                       ),
                     );
                   },
@@ -905,7 +905,7 @@ class _FamilySettingsScreenState extends ConsumerState<FamilySettingsScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Quitter la famille?'),
         content: const Text(
-          'Vous ne pourrez plus acceder aux recettes et plannings de cette famille.',
+          'Vous ne pourrez plus accéder aux recettes et plannings de cette famille.',
         ),
         actions: [
           TextButton(
@@ -929,7 +929,7 @@ class _FamilySettingsScreenState extends ConsumerState<FamilySettingsScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Se deconnecter?'),
+        title: const Text('Se déconnecter?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -941,7 +941,7 @@ class _FamilySettingsScreenState extends ConsumerState<FamilySettingsScreen> {
               await ref.read(authRepositoryProvider).signOut();
               if (mounted) context.go(AppRoutes.login);
             },
-            child: const Text('Deconnecter'),
+            child: const Text('Déconnecter'),
           ),
         ],
       ),

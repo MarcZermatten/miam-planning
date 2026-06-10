@@ -2,12 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/quantity_utils.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../family/data/family_repository.dart';
 import '../../dishes/data/dish_repository.dart';
 import '../../dishes/domain/dish.dart';
+import '../../meal_plan/data/meal_plan_repository.dart';
+import '../../meal_plan/domain/meal_plan.dart';
 import '../../recipes/data/recipe_repository.dart';
 import '../../recipes/domain/recipe.dart';
+import '../../shopping/data/shopping_list_repository.dart';
 import '../data/pantry_repository.dart';
 import '../domain/pantry_item.dart';
 
@@ -21,6 +25,8 @@ class PantryScreen extends ConsumerStatefulWidget {
 class _PantryScreenState extends ConsumerState<PantryScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
+  final _frigoSearchController = TextEditingController();
+  String _frigoSearch = '';
 
   @override
   void initState() {
@@ -31,6 +37,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
   @override
   void dispose() {
     _tabController.dispose();
+    _frigoSearchController.dispose();
     super.dispose();
   }
 
@@ -57,7 +64,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
             ),
             Tab(
               icon: const Icon(Icons.ac_unit),
-              text: 'Congelo${frozenCount > 0 ? ' ($frozenCount)' : ''}',
+              text: 'Congélo${frozenCount > 0 ? ' ($frozenCount)' : ''}',
             ),
             Tab(
               icon: const Icon(Icons.lightbulb_outline),
@@ -141,7 +148,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
           ),
           const SizedBox(height: 8),
           Text(
-            'Ajoutez les ingredients que vous avez',
+            'Ajoutez les ingrédients que vous avez',
             style: TextStyle(color: context.colorTextHint),
           ),
           const SizedBox(height: 24),
@@ -156,35 +163,140 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
   }
 
   Widget _buildIngredientsList(List<PantryItem> items) {
-    // Grouper par staples vs non-staples
-    final staples = items.where((i) => i.isStaple).toList();
-    final regular = items.where((i) => !i.isStaple).toList();
+    final query = _frigoSearch.toLowerCase().trim();
+    final filtered = query.isEmpty
+        ? items
+        : items.where((i) => i.normalizedName.contains(query)).toList();
 
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 80),
+    // Grouper par staples vs non-staples
+    final staples = filtered.where((i) => i.isStaple).toList()
+      ..sort(_compareByExpiryThenName);
+    final regular = filtered.where((i) => !i.isStaple).toList();
+
+    // Grouper les ingredients par categorie
+    final byCategory = <PantryCategory, List<PantryItem>>{};
+    for (final item in regular) {
+      final category = item.categoryEnum ?? PantryCategory.other;
+      byCategory.putIfAbsent(category, () => []).add(item);
+    }
+    final categories = byCategory.keys.toList()
+      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+    for (final list in byCategory.values) {
+      list.sort(_compareByExpiryThenName);
+    }
+
+    final expiringCount =
+        items.where((i) => i.isExpired || i.expiresSoon).length;
+
+    return Column(
       children: [
+        // Recherche
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: TextField(
+            controller: _frigoSearchController,
+            decoration: InputDecoration(
+              hintText: 'Rechercher un ingrédient...',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _frigoSearch.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        _frigoSearchController.clear();
+                        setState(() => _frigoSearch = '');
+                      },
+                    )
+                  : null,
+              isDense: true,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            ),
+            onChanged: (value) => setState(() => _frigoSearch = value),
+          ),
+        ),
+        // Bandeau peremption
+        if (expiringCount > 0)
+          Container(
+            margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: AppColors.warning.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.schedule, color: AppColors.warning, size: 18),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '$expiringCount ingrédient${expiringCount > 1 ? 's' : ''} à consommer rapidement',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.warning,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         // Bouton ajout rapide toujours visible
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: OutlinedButton.icon(
-            onPressed: _showQuickAddDialog,
-            icon: const Icon(Icons.flash_on),
-            label: const Text('Ajout rapide'),
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 12),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _showQuickAddDialog,
+              icon: const Icon(Icons.flash_on),
+              label: const Text('Ajout rapide'),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
             ),
           ),
         ),
-        if (regular.isNotEmpty) ...[
-          _buildSectionHeader('Ingredients disponibles', regular.length),
-          ...regular.map((item) => _buildItemTile(item)),
-        ],
-        if (staples.isNotEmpty) ...[
-          _buildSectionHeader('Ingredients de base', staples.length),
-          ...staples.map((item) => _buildItemTile(item)),
-        ],
+        Expanded(
+          child: filtered.isEmpty
+              ? Center(
+                  child: Text(
+                    'Aucun ingrédient trouvé',
+                    style: TextStyle(color: context.colorTextHint),
+                  ),
+                )
+              : ListView(
+                  padding: const EdgeInsets.only(top: 8, bottom: 80),
+                  children: [
+                    for (final category in categories) ...[
+                      _buildSectionHeader(
+                        '${category.icon} ${category.label}',
+                        byCategory[category]!.length,
+                      ),
+                      ...byCategory[category]!.map(_buildItemCard),
+                    ],
+                    if (staples.isNotEmpty) ...[
+                      _buildSectionHeader('⭐ Ingrédients de base', staples.length),
+                      ...staples.map(_buildItemCard),
+                    ],
+                  ],
+                ),
+        ),
       ],
     );
+  }
+
+  int _compareByExpiryThenName(PantryItem a, PantryItem b) {
+    if (a.expiresAt != null && b.expiresAt != null) {
+      final cmp = a.expiresAt!.compareTo(b.expiresAt!);
+      if (cmp != 0) return cmp;
+    } else if (a.expiresAt != null) {
+      return -1;
+    } else if (b.expiresAt != null) {
+      return 1;
+    }
+    return a.normalizedName.compareTo(b.normalizedName);
   }
 
   Widget _buildSectionHeader(String title, int count) {
@@ -221,7 +333,10 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
     );
   }
 
-  Widget _buildItemTile(PantryItem item) {
+  Widget _buildItemCard(PantryItem item) {
+    final category = item.categoryEnum ?? PantryCategory.other;
+    final days = item.daysUntilExpiry;
+
     return Dismissible(
       key: Key(item.id),
       direction: DismissDirection.endToStart,
@@ -232,45 +347,258 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
         child: const Icon(Icons.delete, color: Colors.white),
       ),
       onDismissed: (_) => _removeItem(item),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: item.isStaple ? AppColors.cream : AppColors.secondary,
-          child: Icon(
-            item.isStaple ? Icons.star : Icons.restaurant,
-            color: item.isStaple ? AppColors.warning : AppColors.secondaryDark,
-            size: 20,
+      child: Card(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        child: InkWell(
+          onTap: () => _showEditDialog(item),
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    // Icon
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: item.isStaple
+                            ? AppColors.cream
+                            : AppColors.secondary.withValues(alpha: 0.3),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Center(
+                        child: item.isStaple
+                            ? const Icon(Icons.star,
+                                color: AppColors.warning, size: 22)
+                            : Text(
+                                category.icon,
+                                style: const TextStyle(fontSize: 22),
+                              ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    // Name and expiry
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.name,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 16,
+                            ),
+                          ),
+                          if (item.isExpired)
+                            const Text(
+                              'Expiré !',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.error,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            )
+                          else if (item.expiresSoon)
+                            Text(
+                              days == 0
+                                  ? 'Expire aujourd\'hui'
+                                  : 'Expire dans $days jour${days! > 1 ? 's' : ''}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.warning,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            )
+                          else if (days != null)
+                            Text(
+                              'Expire dans $days jours',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: context.colorTextHint,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    // Quantity badge
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: item.quantity != null && item.quantity! > 0
+                            ? AppColors.primaryMedium
+                            : context.colorSurfaceVariant,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        item.quantity != null
+                            ? QuantityUtils.formatQuantity(
+                                item.quantity, item.unit)
+                            : '—',
+                        style: TextStyle(
+                          color: item.quantity != null && item.quantity! > 0
+                              ? Colors.white
+                              : context.colorTextSecondary,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                // Actions row
+                Row(
+                  children: [
+                    IconButton(
+                      icon: Icon(
+                        item.isStaple ? Icons.star : Icons.star_border,
+                        color: item.isStaple
+                            ? AppColors.warning
+                            : context.colorTextHint,
+                        size: 20,
+                      ),
+                      onPressed: () => _toggleStaple(item),
+                      tooltip: item.isStaple
+                          ? 'Retirer des basiques'
+                          : 'Marquer comme basique',
+                    ),
+                    const Spacer(),
+                    TextButton.icon(
+                      onPressed: () => _decrementQuantity(item),
+                      icon: const Icon(Icons.remove_circle_outline, size: 18),
+                      label: const Text('Utiliser'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.error,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => _incrementQuantity(item),
+                      icon: const Icon(Icons.add_circle_outline, size: 18),
+                      label: const Text('Ajouter'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.success,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
-        title: Text(item.name),
-        subtitle: item.quantity != null
-            ? Text('${item.quantity} ${item.unit ?? ''}')
-            : null,
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (item.expiresSoon)
-              const Tooltip(
-                message: 'Expire bientot',
-                child: Icon(Icons.schedule, color: AppColors.warning, size: 20),
-              ),
-            if (item.isExpired)
-              const Tooltip(
-                message: 'Expire',
-                child: Icon(Icons.error_outline, color: AppColors.error, size: 20),
-              ),
-            IconButton(
-              icon: Icon(
-                item.isStaple ? Icons.star : Icons.star_border,
-                color: item.isStaple ? AppColors.warning : AppColors.textHint,
-              ),
-              onPressed: () => _toggleStaple(item),
-              tooltip: item.isStaple ? 'Retirer des basiques' : 'Marquer comme basique',
-            ),
-          ],
-        ),
-        onTap: () => _showEditDialog(item),
       ),
     );
+  }
+
+  /// Pas d'increment selon l'unite (50g, 1dl, 1 piece...)
+  double _stepForUnit(String? unit) {
+    switch (QuantityUtils.normalizeUnit(unit)) {
+      case 'g':
+        return 50;
+      case 'kg':
+        return 0.5;
+      case 'ml':
+        return 100;
+      case 'cl':
+        return 10;
+      case 'dl':
+        return 1;
+      case 'l':
+        return 0.5;
+      default:
+        return 1;
+    }
+  }
+
+  Future<void> _incrementQuantity(PantryItem item) async {
+    final familyId = ref.read(currentFamilyIdProvider);
+    if (familyId == null) return;
+
+    final newQuantity = (item.quantity ?? 0) + _stepForUnit(item.unit);
+    await ref
+        .read(pantryRepositoryProvider)
+        .updateQuantity(familyId, item.id, newQuantity);
+  }
+
+  Future<void> _decrementQuantity(PantryItem item) async {
+    final familyId = ref.read(currentFamilyIdProvider);
+    if (familyId == null) return;
+
+    // Sans quantite suivie, "Utiliser" = ingredient consomme
+    if (item.quantity == null || item.quantity! <= 0) {
+      _onItemExhausted(item);
+      return;
+    }
+
+    final newQuantity = item.quantity! - _stepForUnit(item.unit);
+    if (newQuantity <= 0) {
+      await ref
+          .read(pantryRepositoryProvider)
+          .updateQuantity(familyId, item.id, 0);
+      if (mounted) _onItemExhausted(item);
+    } else {
+      await ref
+          .read(pantryRepositoryProvider)
+          .updateQuantity(familyId, item.id, newQuantity);
+    }
+  }
+
+  void _onItemExhausted(PantryItem item) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('${item.name} épuisé'),
+        content: const Text('Que voulez-vous faire ?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Garder'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              _removeItem(item);
+            },
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            child: const Text('Supprimer'),
+          ),
+          ElevatedButton.icon(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              _moveToShoppingList(item);
+            },
+            icon: const Icon(Icons.shopping_cart, size: 18),
+            label: const Text('Aux courses'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _moveToShoppingList(PantryItem item) async {
+    final familyId = ref.read(currentFamilyIdProvider);
+    if (familyId == null) return;
+
+    final weekStart = ref.read(selectedWeekStartProvider);
+    await ref.read(shoppingListRepositoryProvider).addManualItem(
+          familyId: familyId,
+          weekId: MealPlan.getWeekId(weekStart),
+          name: item.name,
+        );
+    await ref.read(pantryRepositoryProvider).removeItem(familyId, item.id);
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${item.name} ajouté à la liste de courses'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    }
   }
 
   Widget _buildNoSuggestionsState() {
@@ -293,7 +621,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
           ),
           const SizedBox(height: 8),
           Text(
-            'Ajoutez des ingredients pour voir les recettes possibles',
+            'Ajoutez des ingrédients pour voir les recettes possibles',
             style: TextStyle(color: context.colorTextHint),
             textAlign: TextAlign.center,
           ),
@@ -316,7 +644,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
           ),
           const SizedBox(height: 16),
           Text(
-            'Congelateur vide',
+            'Congélateur vide',
             style: TextStyle(
               fontSize: 18,
               color: context.colorTextSecondary,
@@ -324,7 +652,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
           ),
           const SizedBox(height: 8),
           Text(
-            'Ajoutez des plats prepares que vous avez congeles',
+            'Ajoutez des plats préparés que vous avez congelés',
             style: TextStyle(color: context.colorTextHint),
             textAlign: TextAlign.center,
           ),
@@ -450,7 +778,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
                 // Days in freezer
                 if (daysInFreezer != null)
                   Text(
-                    'Congele il y a $daysInFreezer jours',
+                    'Congelé il y a $daysInFreezer jours',
                     style: TextStyle(
                       fontSize: 12,
                       color: context.colorTextHint,
@@ -516,7 +844,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('$portions portion(s) ajoutee(s) au congelateur'),
+                    content: Text('$portions portion(s) ajoutée(s) au congélateur'),
                     backgroundColor: AppColors.success,
                   ),
                 );
@@ -552,7 +880,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('${recipe.title}: $portions portion(s) ajoutee(s)'),
+                    content: Text('${recipe.title}: $portions portion(s) ajoutée(s)'),
                     backgroundColor: AppColors.success,
                   ),
                 );
@@ -577,7 +905,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('1 portion de ${dish.name} utilisee'),
+          content: Text('1 portion de ${dish.name} utilisée'),
           action: SnackBarAction(
             label: 'Annuler',
             onPressed: () => _addFreezerPortion(dish),
@@ -660,7 +988,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
               ),
               const SizedBox(height: 8),
               Text(
-                '${suggestion.matchedIngredients}/${suggestion.totalIngredients} ingredients disponibles',
+                '${suggestion.matchedIngredients}/${suggestion.totalIngredients} ingrédients disponibles',
                 style: const TextStyle(
                   fontSize: 13,
                   color: AppColors.textSecondary,
@@ -707,17 +1035,85 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
     }
   }
 
+  String _formatDate(DateTime date) {
+    return '${date.day.toString().padLeft(2, '0')}.'
+        '${date.month.toString().padLeft(2, '0')}.${date.year}';
+  }
+
+  /// Champs communs aux dialogues d'ajout/edition (categorie + peremption)
+  List<Widget> _buildCategoryAndExpiryFields({
+    required PantryCategory? selectedCategory,
+    required DateTime? expiresAt,
+    required ValueChanged<PantryCategory?> onCategoryChanged,
+    required ValueChanged<DateTime?> onExpiryChanged,
+  }) {
+    return [
+      const SizedBox(height: 16),
+      DropdownButtonFormField<PantryCategory?>(
+        initialValue: selectedCategory,
+        decoration: const InputDecoration(labelText: 'Catégorie'),
+        items: [
+          const DropdownMenuItem<PantryCategory?>(
+            value: null,
+            child: Text('Sans catégorie'),
+          ),
+          ...PantryCategory.values.map(
+            (c) => DropdownMenuItem<PantryCategory?>(
+              value: c,
+              child: Text('${c.icon} ${c.label}'),
+            ),
+          ),
+        ],
+        onChanged: onCategoryChanged,
+      ),
+      const SizedBox(height: 16),
+      Row(
+        children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                final now = DateTime.now();
+                final picked = await showDatePicker(
+                  context: context,
+                  initialDate:
+                      expiresAt ?? now.add(const Duration(days: 3)),
+                  firstDate: now.subtract(const Duration(days: 30)),
+                  lastDate: now.add(const Duration(days: 365)),
+                );
+                if (picked != null) onExpiryChanged(picked);
+              },
+              icon: const Icon(Icons.event, size: 18),
+              label: Text(
+                expiresAt != null
+                    ? 'Périme le ${_formatDate(expiresAt)}'
+                    : 'Date de péremption',
+              ),
+            ),
+          ),
+          if (expiresAt != null)
+            IconButton(
+              icon: const Icon(Icons.clear, size: 20),
+              onPressed: () => onExpiryChanged(null),
+              tooltip: 'Effacer la date',
+            ),
+        ],
+      ),
+    ];
+  }
+
   void _showAddDialog() {
     final nameController = TextEditingController();
     final quantityController = TextEditingController();
     final unitController = TextEditingController();
     bool isStaple = false;
+    PantryCategory? selectedCategory;
+    DateTime? expiresAt;
 
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Ajouter un ingredient'),
+          title: const Text('Ajouter un ingrédient'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -726,7 +1122,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
                   controller: nameController,
                   autofocus: true,
                   decoration: const InputDecoration(
-                    labelText: 'Ingredient *',
+                    labelText: 'Ingrédient *',
                     hintText: 'Ex: Tomates',
                   ),
                 ),
@@ -738,7 +1134,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
                         controller: quantityController,
                         keyboardType: TextInputType.number,
                         decoration: const InputDecoration(
-                          labelText: 'Quantite',
+                          labelText: 'Quantité',
                           hintText: '500',
                         ),
                       ),
@@ -748,18 +1144,26 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
                       child: TextField(
                         controller: unitController,
                         decoration: const InputDecoration(
-                          labelText: 'Unite',
+                          labelText: 'Unité',
                           hintText: 'g',
                         ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                ..._buildCategoryAndExpiryFields(
+                  selectedCategory: selectedCategory,
+                  expiresAt: expiresAt,
+                  onCategoryChanged: (v) =>
+                      setDialogState(() => selectedCategory = v),
+                  onExpiryChanged: (v) =>
+                      setDialogState(() => expiresAt = v),
+                ),
+                const SizedBox(height: 8),
                 CheckboxListTile(
                   value: isStaple,
                   onChanged: (v) => setDialogState(() => isStaple = v ?? false),
-                  title: const Text('Ingredient de base'),
+                  title: const Text('Ingrédient de base'),
                   subtitle: const Text('Sel, huile, farine...'),
                   contentPadding: EdgeInsets.zero,
                 ),
@@ -782,11 +1186,14 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
                 await ref.read(pantryRepositoryProvider).addItem(
                       familyId: familyId,
                       name: nameController.text.trim(),
-                      quantity: double.tryParse(quantityController.text),
+                      category: selectedCategory?.name,
+                      quantity: double.tryParse(
+                          quantityController.text.replaceAll(',', '.')),
                       unit: unitController.text.trim().isEmpty
                           ? null
                           : unitController.text.trim(),
                       isStaple: isStaple,
+                      expiresAt: expiresAt,
                     );
               },
               child: const Text('Ajouter'),
@@ -809,7 +1216,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Entrez plusieurs ingredients (un par ligne ou separes par des virgules)',
+              'Entrez plusieurs ingrédients (un par ligne ou séparés par des virgules)',
               style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 16),
@@ -844,7 +1251,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('${items.length} ingredients ajoutes!'),
+                    content: Text('${items.length} ingrédients ajoutés!'),
                     backgroundColor: AppColors.success,
                   ),
                 );
@@ -860,70 +1267,94 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
   void _showEditDialog(PantryItem item) {
     final nameController = TextEditingController(text: item.name);
     final quantityController = TextEditingController(
-      text: item.quantity?.toString() ?? '',
+      text: item.quantity != null
+          ? QuantityUtils.formatQuantity(item.quantity, null)
+          : '',
     );
     final unitController = TextEditingController(text: item.unit ?? '');
+    PantryCategory? selectedCategory = item.categoryEnum;
+    DateTime? expiresAt = item.expiresAt;
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Modifier'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameController,
-                decoration: const InputDecoration(labelText: 'Ingredient'),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: quantityController,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Quantite'),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Modifier'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameController,
+                  decoration: const InputDecoration(labelText: 'Ingrédient'),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: quantityController,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Quantité'),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextField(
-                      controller: unitController,
-                      decoration: const InputDecoration(labelText: 'Unite'),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextField(
+                        controller: unitController,
+                        decoration: const InputDecoration(labelText: 'Unité'),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+                ..._buildCategoryAndExpiryFields(
+                  selectedCategory: selectedCategory,
+                  expiresAt: expiresAt,
+                  onCategoryChanged: (v) =>
+                      setDialogState(() => selectedCategory = v),
+                  onExpiryChanged: (v) =>
+                      setDialogState(() => expiresAt = v),
+                ),
+              ],
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Annuler'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                if (nameController.text.trim().isEmpty) return;
+                Navigator.pop(context);
+
+                final familyId = ref.read(currentFamilyIdProvider);
+                if (familyId == null) return;
+
+                // Construit directement (et non copyWith) pour permettre
+                // d'effacer quantite, unite, categorie ou date
+                final updated = PantryItem(
+                  id: item.id,
+                  name: nameController.text.trim(),
+                  category: selectedCategory?.name,
+                  quantity: double.tryParse(
+                      quantityController.text.replaceAll(',', '.')),
+                  unit: unitController.text.trim().isEmpty
+                      ? null
+                      : unitController.text.trim(),
+                  isStaple: item.isStaple,
+                  expiresAt: expiresAt,
+                  addedAt: item.addedAt,
+                );
+
+                await ref
+                    .read(pantryRepositoryProvider)
+                    .updateItem(familyId, updated);
+              },
+              child: const Text('Enregistrer'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              if (nameController.text.trim().isEmpty) return;
-              Navigator.pop(context);
-
-              final familyId = ref.read(currentFamilyIdProvider);
-              if (familyId == null) return;
-
-              final updated = item.copyWith(
-                name: nameController.text.trim(),
-                quantity: double.tryParse(quantityController.text),
-                unit: unitController.text.trim().isEmpty
-                    ? null
-                    : unitController.text.trim(),
-              );
-
-              await ref.read(pantryRepositoryProvider).updateItem(familyId, updated);
-            },
-            child: const Text('Enregistrer'),
-          ),
-        ],
       ),
     );
   }
@@ -948,7 +1379,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Vider le stock?'),
-        content: const Text('Les ingredients de base seront conserves.'),
+        content: const Text('Les ingrédients de base seront conservés.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -1043,7 +1474,7 @@ class _AddFreezerSheetState extends ConsumerState<_AddFreezerSheet> {
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text(
-                    'Ajouter au congelateur',
+                    'Ajouter au congélateur',
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
@@ -1065,7 +1496,7 @@ class _AddFreezerSheetState extends ConsumerState<_AddFreezerSheet> {
               segments: const [
                 ButtonSegment(
                   value: _FreezerAddMode.manual,
-                  label: Text('Entree manuelle'),
+                  label: Text('Entrée manuelle'),
                   icon: Icon(Icons.edit),
                 ),
                 ButtonSegment(
@@ -1134,7 +1565,7 @@ class _AddFreezerSheetState extends ConsumerState<_AddFreezerSheet> {
           controller: _nameController,
           decoration: InputDecoration(
             labelText: 'Nom du plat *',
-            hintText: 'Ex: Lasagnes, Soupe de legumes...',
+            hintText: 'Ex: Lasagnes, Soupe de légumes...',
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
             ),
@@ -1146,7 +1577,7 @@ class _AddFreezerSheetState extends ConsumerState<_AddFreezerSheet> {
 
         // Categories
         const Text(
-          'Categories',
+          'Catégories',
           style: TextStyle(
             fontWeight: FontWeight.w600,
             fontSize: 14,
@@ -1228,7 +1659,7 @@ class _AddFreezerSheetState extends ConsumerState<_AddFreezerSheet> {
                       Text(
                         recipes.isEmpty
                             ? 'Aucune recette'
-                            : 'Aucune recette trouvee',
+                            : 'Aucune recette trouvée',
                         style: TextStyle(color: context.colorTextSecondary),
                       ),
                     ],
@@ -1408,7 +1839,7 @@ class _AddFreezerSheetState extends ConsumerState<_AddFreezerSheet> {
       return 'Ajouter $portions portion${portions > 1 ? 's' : ''}';
     } else {
       if (_selectedRecipe == null) {
-        return 'Selectionnez une recette';
+        return 'Sélectionnez une recette';
       }
       return 'Ajouter $portions portion${portions > 1 ? 's' : ''}';
     }

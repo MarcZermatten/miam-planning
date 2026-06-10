@@ -77,7 +77,7 @@ class _AddRecipeScreenState extends ConsumerState<AddRecipeScreen>
     if (!_formKey.currentState!.validate()) return;
     if (_ingredients.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ajoutez au moins un ingredient')),
+        const SnackBar(content: Text('Ajoutez au moins un ingrédient')),
       );
       return;
     }
@@ -119,7 +119,7 @@ class _AddRecipeScreenState extends ConsumerState<AddRecipeScreen>
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Recette enregistree!')),
+          const SnackBar(content: Text('Recette enregistrée!')),
         );
         context.pop();
       }
@@ -352,7 +352,7 @@ class _AddRecipeScreenState extends ConsumerState<AddRecipeScreen>
         });
         if (results.isEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Aucune recette trouvee')),
+            const SnackBar(content: Text('Aucune recette trouvée')),
           );
         }
       }
@@ -425,7 +425,7 @@ class _AddRecipeScreenState extends ConsumerState<AddRecipeScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('${scraped.ingredients.length} ingredients importes!'),
+            content: Text('${scraped.ingredients.length} ingrédients importés!'),
             backgroundColor: AppColors.success,
           ),
         );
@@ -453,7 +453,7 @@ class _AddRecipeScreenState extends ConsumerState<AddRecipeScreen>
           ),
           const SizedBox(height: 8),
           const Text(
-            'Sites supportes : Marmiton, Betty Bossi, 750g, CuisineAZ, etc.',
+            'Sites supportés : Marmiton, Betty Bossi, 750g, CuisineAZ, etc.',
             style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
           ),
           const SizedBox(height: 16),
@@ -491,7 +491,7 @@ class _AddRecipeScreenState extends ConsumerState<AddRecipeScreen>
                 const SizedBox(width: 12),
                 const Expanded(
                   child: Text(
-                    'La recette sera importee puis vous pourrez la modifier '
+                    'La recette sera importée puis vous pourrez la modifier '
                     'avant de l\'enregistrer.',
                     style: TextStyle(fontSize: 13),
                   ),
@@ -580,7 +580,7 @@ class _AddRecipeScreenState extends ConsumerState<AddRecipeScreen>
 
             // Difficulty
             const Text(
-              'Difficulte',
+              'Difficulté',
               style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 8),
@@ -600,7 +600,7 @@ class _AddRecipeScreenState extends ConsumerState<AddRecipeScreen>
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text(
-                  'Ingredients',
+                  'Ingrédients',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
                 TextButton.icon(
@@ -620,7 +620,7 @@ class _AddRecipeScreenState extends ConsumerState<AddRecipeScreen>
                 ),
                 child: const Center(
                   child: Text(
-                    'Aucun ingredient',
+                    'Aucun ingrédient',
                     style: TextStyle(color: AppColors.textSecondary),
                   ),
                 ),
@@ -646,7 +646,7 @@ class _AddRecipeScreenState extends ConsumerState<AddRecipeScreen>
 
             // Allergens
             const Text(
-              'Allergenes',
+              'Allergènes',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
@@ -682,7 +682,7 @@ class _AddRecipeScreenState extends ConsumerState<AddRecipeScreen>
               controller: _instructionsController,
               maxLines: 8,
               decoration: const InputDecoration(
-                hintText: 'Decrivez les etapes (une par ligne)...',
+                hintText: 'Décrivez les étapes (une par ligne)...',
               ),
               onChanged: (value) {
                 // Reset kid can help when instructions change
@@ -752,7 +752,7 @@ class _AddRecipeScreenState extends ConsumerState<AddRecipeScreen>
         ),
         const SizedBox(height: 8),
         const Text(
-          'Cochez les etapes ou l\'enfant peut participer',
+          'Cochez les étapes où l\'enfant peut participer',
           style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
         ),
         const SizedBox(height: 8),
@@ -816,7 +816,7 @@ class _IngredientDialogState extends State<_IngredientDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Ajouter un ingredient'),
+      title: const Text('Ajouter un ingrédient'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -825,7 +825,7 @@ class _IngredientDialogState extends State<_IngredientDialog> {
               controller: _nameController,
               autofocus: true,
               decoration: const InputDecoration(
-                labelText: 'Ingredient *',
+                labelText: 'Ingrédient *',
                 hintText: 'Ex: Tomates',
               ),
             ),
@@ -837,7 +837,7 @@ class _IngredientDialogState extends State<_IngredientDialog> {
                     controller: _amountController,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(
-                      labelText: 'Quantite',
+                      labelText: 'Quantité',
                       hintText: '500',
                     ),
                   ),
@@ -847,7 +847,7 @@ class _IngredientDialogState extends State<_IngredientDialog> {
                   child: TextField(
                     controller: _unitController,
                     decoration: const InputDecoration(
-                      labelText: 'Unite',
+                      labelText: 'Unité',
                       hintText: 'g, ml, pcs',
                     ),
                   ),
@@ -858,7 +858,7 @@ class _IngredientDialogState extends State<_IngredientDialog> {
             CheckboxListTile(
               value: _isPantryStaple,
               onChanged: (v) => setState(() => _isPantryStaple = v ?? false),
-              title: const Text('Ingredient de base'),
+              title: const Text('Ingrédient de base'),
               subtitle: const Text('Sel, huile, etc.'),
               contentPadding: EdgeInsets.zero,
             ),

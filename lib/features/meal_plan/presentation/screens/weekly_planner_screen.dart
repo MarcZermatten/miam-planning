@@ -213,7 +213,7 @@ class WeeklyPlannerScreen extends ConsumerWidget {
     if (planned == 0) {
       return Builder(
         builder: (context) => Text(
-          'Aucun repas planifie',
+          'Aucun repas planifié',
           style: TextStyle(fontSize: 12, color: context.colorTextHint),
         ),
       );
@@ -610,7 +610,7 @@ class WeeklyPlannerScreen extends ConsumerWidget {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${dish.name} ($portions portion${portions > 1 ? 's' : ''}) ajoute'),
+          content: Text('${dish.name} ($portions portion${portions > 1 ? 's' : ''}) ajouté'),
           backgroundColor: AppColors.info,
         ),
       );
@@ -787,8 +787,8 @@ class WeeklyPlannerScreen extends ConsumerWidget {
         builder: (dialogContext) => AlertDialog(
           title: const Text('Supprimer le repas?'),
           content: Text(
-            'Ce repas contient $totalPortions portion(s) du congelateur ($dishNames).\n\n'
-            'Voulez-vous remettre ces portions au congelateur?',
+            'Ce repas contient $totalPortions portion(s) du congélateur ($dishNames).\n\n'
+            'Voulez-vous remettre ces portions au congélateur?',
           ),
           actions: [
             TextButton(
@@ -806,7 +806,7 @@ class WeeklyPlannerScreen extends ConsumerWidget {
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
               ),
-              child: const Text('Restaurer au congelo'),
+              child: const Text('Restaurer au congélo'),
             ),
           ],
         ),
@@ -835,7 +835,7 @@ class WeeklyPlannerScreen extends ConsumerWidget {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('$totalPortions portion(s) remise(s) au congelateur'),
+              content: Text('$totalPortions portion(s) remise(s) au congélateur'),
               backgroundColor: AppColors.success,
             ),
           );
@@ -878,7 +878,7 @@ class WeeklyPlannerScreen extends ConsumerWidget {
 
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Semaine copiee!')),
+                  const SnackBar(content: Text('Semaine copiée!')),
                 );
               }
             },
@@ -894,7 +894,7 @@ class WeeklyPlannerScreen extends ConsumerWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Vider la semaine?'),
-        content: const Text('Supprimer tous les repas planifies pour cette semaine?'),
+        content: const Text('Supprimer tous les repas planifiés pour cette semaine?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -1011,7 +1011,7 @@ class _RecipeSelectorSheetState extends ConsumerState<_RecipeSelectorSheet>
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('Congelo'),
+                  const Text('Congélo'),
                   frozenDishes.when(
                     data: (dishes) => dishes.isNotEmpty
                         ? Container(
@@ -1090,7 +1090,7 @@ class _RecipeSelectorSheetState extends ConsumerState<_RecipeSelectorSheet>
               }).toList();
 
         if (filtered.isEmpty) {
-          return const Center(child: Text('Aucune recette trouvee'));
+          return const Center(child: Text('Aucune recette trouvée'));
         }
 
         final scored = filtered.map((recipe) {
@@ -1153,7 +1153,7 @@ class _RecipeSelectorSheetState extends ConsumerState<_RecipeSelectorSheet>
                   children: [
                     if (matchPercent >= 1.0)
                       const Tooltip(
-                        message: 'Tous les ingredients disponibles!',
+                        message: 'Tous les ingrédients disponibles!',
                         child: Icon(Icons.check_circle, color: AppColors.success, size: 20),
                       ),
                     if (recipe.isKidApproved)
@@ -1183,12 +1183,12 @@ class _RecipeSelectorSheetState extends ConsumerState<_RecipeSelectorSheet>
                   Icon(Icons.ac_unit, size: 48, color: context.colorTextHint),
                   const SizedBox(height: 16),
                   Text(
-                    'Aucun plat congele',
+                    'Aucun plat congelé',
                     style: TextStyle(color: context.colorTextSecondary),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Ajoutez des plats dans Frigo > Congelo',
+                    'Ajoutez des plats dans Frigo > Congélo',
                     style: TextStyle(fontSize: 12, color: context.colorTextHint),
                   ),
                 ],
@@ -1364,7 +1364,7 @@ class _RecipeSelectorSheetState extends ConsumerState<_RecipeSelectorSheet>
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'Creez des plats simples pour les reutiliser',
+                            'Créez des plats simples pour les réutiliser',
                             style: TextStyle(fontSize: 12, color: context.colorTextHint),
                             textAlign: TextAlign.center,
                           ),
@@ -1378,7 +1378,7 @@ class _RecipeSelectorSheetState extends ConsumerState<_RecipeSelectorSheet>
                   builder: (context) => Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     child: Text(
-                      'Plats recents (${quickDishes.length})',
+                      'Plats récents (${quickDishes.length})',
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 14,
@@ -1406,7 +1406,7 @@ class _RecipeSelectorSheetState extends ConsumerState<_RecipeSelectorSheet>
                       ),
                       title: Text(quickDish.name),
                       subtitle: Text(
-                        'Utilise ${quickDish.usageCount}x',
+                        'Utilisé ${quickDish.usageCount}x',
                         style: const TextStyle(fontSize: 12),
                       ),
                       trailing: Builder(

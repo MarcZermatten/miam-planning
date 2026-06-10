@@ -1,10 +1,13 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/utils/ingredient_matcher.dart';
+import '../../../core/utils/quantity_utils.dart';
 import '../../family/data/family_repository.dart';
 import '../../meal_plan/data/meal_plan_repository.dart';
 import '../../meal_plan/domain/meal_plan.dart';
 import '../../pantry/data/pantry_repository.dart';
 import '../../recipes/data/recipe_repository.dart';
+import '../../recipes/domain/recipe.dart';
 import '../domain/shopping_list.dart';
 
 /// Shopping list repository provider
@@ -109,21 +112,7 @@ class ShoppingListRepository {
         // Skip if ingredient is available in pantry
         if (_isInPantry(key, pantryIngredients)) continue;
 
-        if (ingredientMap.containsKey(key)) {
-          final existing = ingredientMap[key]!;
-          // Try to aggregate amounts if units match
-          if (existing.unit == ingredient.unit && existing.amount != null && ingredient.amount != null) {
-            existing.amount = existing.amount! + ingredient.amount!;
-          }
-          existing.recipeIds.add(recipeId);
-        } else {
-          ingredientMap[key] = _AggregatedIngredient(
-            name: ingredient.name,
-            amount: ingredient.amount,
-            unit: ingredient.unit,
-            recipeIds: [recipeId],
-          );
-        }
+        _aggregateIngredient(ingredientMap, key, ingredient, recipeId);
       }
     }
 
@@ -138,11 +127,20 @@ class ShoppingListRepository {
     for (final agg in ingredientMap.values) {
       final existingItem = existingItems[agg.name.toLowerCase()];
 
+      // Affichage optimise (1500 g -> 1.5 kg)
+      var amount = agg.amount;
+      var unit = agg.unit;
+      if (amount != null && unit != null) {
+        final optimized = QuantityUtils.optimizeDisplay(amount, unit);
+        amount = optimized.amount;
+        unit = optimized.unit ?? unit;
+      }
+
       items.add(ShoppingItem(
         id: existingItem?.id ?? 'item_$itemIndex',
         name: agg.name,
-        amount: agg.amount,
-        unit: agg.unit,
+        amount: amount,
+        unit: unit,
         category: CategoryDetector.detect(agg.name),
         isChecked: existingItem?.isChecked ?? false,
         recipeIds: agg.recipeIds.toSet().toList(),
@@ -170,9 +168,62 @@ class ShoppingListRepository {
 
   /// Check if ingredient name matches something in pantry
   bool _isInPantry(String ingredientName, Set<String> pantryIngredients) {
-    final normalized = ingredientName.toLowerCase().trim();
-    return pantryIngredients.any((pantryItem) =>
-        pantryItem.contains(normalized) || normalized.contains(pantryItem));
+    return IngredientMatcher.matchesAny(ingredientName, pantryIngredients);
+  }
+
+  /// Ajoute un ingredient a l'agregation.
+  /// - Memes unites : addition simple
+  /// - Unites convertibles (0.5 kg + 500 g) : conversion puis addition
+  /// - Unites incompatibles : ligne separee, plutot que de perdre la
+  ///   quantite silencieusement comme avant
+  void _aggregateIngredient(
+    Map<String, _AggregatedIngredient> map,
+    String key,
+    Ingredient ingredient,
+    String recipeId,
+  ) {
+    final existing = map[key];
+    if (existing == null) {
+      map[key] = _AggregatedIngredient(
+        name: ingredient.name,
+        amount: ingredient.amount,
+        unit: ingredient.unit,
+        recipeIds: [recipeId],
+      );
+      return;
+    }
+
+    if (ingredient.amount == null) {
+      existing.recipeIds.add(recipeId);
+      return;
+    }
+
+    if (existing.amount == null) {
+      existing.amount = ingredient.amount;
+      existing.unit = ingredient.unit;
+      existing.recipeIds.add(recipeId);
+      return;
+    }
+
+    final sameUnit = QuantityUtils.normalizeUnit(existing.unit) ==
+        QuantityUtils.normalizeUnit(ingredient.unit);
+    if (sameUnit) {
+      existing.amount = existing.amount! + ingredient.amount!;
+      existing.recipeIds.add(recipeId);
+      return;
+    }
+
+    final converted = existing.unit != null && ingredient.unit != null
+        ? QuantityUtils.convert(ingredient.amount!, ingredient.unit!, existing.unit!)
+        : null;
+    if (converted != null) {
+      existing.amount = existing.amount! + converted;
+      existing.recipeIds.add(recipeId);
+      return;
+    }
+
+    // Incompatible: ligne separee sous une cle distincte
+    _aggregateIngredient(map, '$key|${ingredient.unit}', ingredient, recipeId);
   }
 
   /// Add a manual item

@@ -108,7 +108,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     ],
     errorBuilder: (context, state) => Scaffold(
       body: Center(
-        child: Text('Page non trouvee: ${state.uri}'),
+        child: Text('Page non trouvée: ${state.uri}'),
       ),
     ),
   );

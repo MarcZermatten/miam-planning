@@ -16,7 +16,7 @@ extension IngredientCategoryExt on IngredientCategory {
   String get label {
     switch (this) {
       case IngredientCategory.produce:
-        return 'Fruits & Legumes';
+        return 'Fruits & Légumes';
       case IngredientCategory.meat:
         return 'Viandes & Poissons';
       case IngredientCategory.dairy:
@@ -24,9 +24,9 @@ extension IngredientCategoryExt on IngredientCategory {
       case IngredientCategory.bakery:
         return 'Boulangerie';
       case IngredientCategory.frozen:
-        return 'Surgeles';
+        return 'Surgelés';
       case IngredientCategory.pantry:
-        return 'Epicerie';
+        return 'Épicerie';
       case IngredientCategory.beverages:
         return 'Boissons';
       case IngredientCategory.other:

@@ -21,10 +21,10 @@ class AppConstants {
 
   // Meal labels (Swiss French: diner = midi, souper = soir)
   static const Map<String, String> mealLabels = {
-    'breakfast': 'Petit-dejeuner',
-    'lunch': 'Diner',
+    'breakfast': 'Petit-déjeuner',
+    'lunch': 'Dîner',
     'dinner': 'Souper',
-    'snack': 'Gouter',
+    'snack': 'Goûter',
   };
 
   // Days of week (French)
@@ -40,7 +40,7 @@ class AppConstants {
 
   // Difficulty levels
   static const Map<int, String> difficultyLabels = {
-    1: 'Tres facile',
+    1: 'Très facile',
     2: 'Facile',
     3: 'Moyen',
     4: 'Difficile',

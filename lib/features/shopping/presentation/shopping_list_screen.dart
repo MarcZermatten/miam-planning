@@ -30,7 +30,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
-            tooltip: 'Regenerer depuis planning',
+            tooltip: 'Régénérer depuis planning',
             onPressed: _isGenerating ? null : () => _generateFromPlan(weekStart),
           ),
           PopupMenuButton<String>(
@@ -57,7 +57,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                 value: 'clear_checked',
                 child: ListTile(
                   leading: Icon(Icons.remove_done),
-                  title: Text('Supprimer coches'),
+                  title: Text('Supprimer cochés'),
                   contentPadding: EdgeInsets.zero,
                 ),
               ),
@@ -110,7 +110,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Planifiez des repas pour generer la liste',
+            'Planifiez des repas pour générer la liste',
             style: TextStyle(color: AppColors.textHint),
           ),
           const SizedBox(height: 24),
@@ -123,7 +123,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.auto_awesome),
-            label: const Text('Generer depuis planning'),
+            label: const Text('Générer depuis planning'),
           ),
         ],
       ),
@@ -226,7 +226,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                 style: const TextStyle(fontSize: 12),
               )
             : item.isManual
-                ? const Text('Ajoute manuellement', style: TextStyle(fontSize: 12))
+                ? const Text('Ajouté manuellement', style: TextStyle(fontSize: 12))
                 : null,
         trailing: IconButton(
           icon: Image.asset(
@@ -260,7 +260,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Liste generee!')),
+          const SnackBar(content: Text('Liste générée!')),
         );
       }
     } catch (e) {
@@ -326,7 +326,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                     controller: amountController,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(
-                      labelText: 'Quantite',
+                      labelText: 'Quantité',
                       hintText: '2',
                     ),
                   ),
@@ -336,7 +336,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                   child: TextField(
                     controller: unitController,
                     decoration: const InputDecoration(
-                      labelText: 'Unite',
+                      labelText: 'Unité',
                       hintText: 'L',
                     ),
                   ),
@@ -387,7 +387,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
         await Clipboard.setData(ClipboardData(text: list.toPlainText()));
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Liste copiee!')),
+            const SnackBar(content: Text('Liste copiée!')),
           );
         }
         break;
@@ -397,7 +397,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
         await Clipboard.setData(ClipboardData(text: list.toPlainText()));
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Liste copiee dans le presse-papier!')),
+            const SnackBar(content: Text('Liste copiée dans le presse-papier!')),
           );
         }
         break;
@@ -420,7 +420,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Vider la liste?'),
-        content: const Text('Tous les articles seront supprimes.'),
+        content: const Text('Tous les articles seront supprimés.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),

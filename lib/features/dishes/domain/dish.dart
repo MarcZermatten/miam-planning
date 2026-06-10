@@ -18,11 +18,11 @@ extension DishCategoryExtension on DishCategory {
   String get label {
     switch (this) {
       case DishCategory.protein:
-        return 'Proteine';
+        return 'Protéine';
       case DishCategory.starch:
-        return 'Feculent';
+        return 'Féculent';
       case DishCategory.vegetable:
-        return 'Legume';
+        return 'Légume';
       case DishCategory.dairy:
         return 'Produit laitier';
       case DishCategory.fruit:
@@ -198,7 +198,7 @@ class Dish {
 
   /// Get display string for categories (e.g., "Proteine + Feculent")
   String get categoriesDisplay {
-    if (categories.isEmpty) return 'Non classe';
+    if (categories.isEmpty) return 'Non classé';
     return categories.map((c) => c.label).join(' + ');
   }
 

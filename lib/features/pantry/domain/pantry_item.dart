@@ -48,6 +48,18 @@ class PantryItem {
     return expiresAt!.isBefore(threeDays) && !isExpired;
   }
 
+  /// Jours restants avant expiration (negatif si expire)
+  int? get daysUntilExpiry {
+    if (expiresAt == null) return null;
+    final today = DateTime.now();
+    final startOfToday = DateTime(today.year, today.month, today.day);
+    final expiry = DateTime(expiresAt!.year, expiresAt!.month, expiresAt!.day);
+    return expiry.difference(startOfToday).inDays;
+  }
+
+  /// Categorie typee (null si inconnue)
+  PantryCategory? get categoryEnum => PantryCategory.fromString(category);
+
   PantryItem copyWith({
     String? id,
     String? name,
@@ -99,22 +111,23 @@ class PantryItem {
 
 /// Categories d'ingredients pour le garde-manger
 enum PantryCategory {
-  fruits('Fruits', 1),
-  vegetables('Legumes', 2),
-  dairy('Produits laitiers', 3),
-  meat('Viandes', 4),
-  fish('Poissons', 5),
-  grains('Cereales & Feculents', 6),
-  condiments('Condiments & Epices', 7),
-  frozen('Surgeles', 8),
-  canned('Conserves', 9),
-  beverages('Boissons', 10),
-  other('Autres', 99);
+  fruits('Fruits', 1, '🍎'),
+  vegetables('Légumes', 2, '🥕'),
+  dairy('Produits laitiers', 3, '🧀'),
+  meat('Viandes', 4, '🥩'),
+  fish('Poissons', 5, '🐟'),
+  grains('Céréales & Féculents', 6, '🌾'),
+  condiments('Condiments & Épices', 7, '🧂'),
+  frozen('Surgelés', 8, '❄️'),
+  canned('Conserves', 9, '🥫'),
+  beverages('Boissons', 10, '🥤'),
+  other('Autres', 99, '🍽️');
 
   final String label;
   final int sortOrder;
+  final String icon;
 
-  const PantryCategory(this.label, this.sortOrder);
+  const PantryCategory(this.label, this.sortOrder, this.icon);
 
   static PantryCategory? fromString(String? value) {
     if (value == null) return null;

@@ -68,7 +68,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       });
     } catch (e) {
       setState(() {
-        _errorMessage = 'Une erreur est survenue. Reessayez.';
+        _errorMessage = 'Une erreur est survenue. Réessayez.';
       });
     } finally {
       if (mounted) {
@@ -109,9 +109,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       case 'wrong-password':
         return 'Mot de passe incorrect.';
       case 'email-already-in-use':
-        return 'Un compte existe deja avec cet email.';
+        return 'Un compte existe déjà avec cet email.';
       case 'weak-password':
-        return 'Le mot de passe doit faire au moins 6 caracteres.';
+        return 'Le mot de passe doit faire au moins 6 caractères.';
       case 'invalid-email':
         return 'Email invalide.';
       case 'invalid-credential':
@@ -149,7 +149,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 const SizedBox(height: 24),
                 // Title
                 Text(
-                  _isSignUp ? 'Creer un compte' : 'Bienvenue sur\nPopote',
+                  _isSignUp ? 'Créer un compte' : 'Bienvenue sur\nPopote',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 28,
@@ -198,12 +198,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     controller: _nameController,
                     textCapitalization: TextCapitalization.words,
                     decoration: const InputDecoration(
-                      labelText: 'Prenom',
+                      labelText: 'Prénom',
                       prefixIcon: Icon(Icons.person_outlined),
                     ),
                     validator: (value) {
                       if (_isSignUp && (value == null || value.isEmpty)) {
-                        return 'Entrez votre prenom';
+                        return 'Entrez votre prénom';
                       }
                       return null;
                     },
@@ -245,7 +245,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       return 'Entrez votre mot de passe';
                     }
                     if (_isSignUp && value.length < 6) {
-                      return 'Minimum 6 caracteres';
+                      return 'Minimum 6 caractères';
                     }
                     return null;
                   },
@@ -269,7 +269,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             color: Colors.white,
                           ),
                         )
-                      : Text(_isSignUp ? 'Creer mon compte' : 'Se connecter'),
+                      : Text(_isSignUp ? 'Créer mon compte' : 'Se connecter'),
                 ),
                 const SizedBox(height: 16),
 
@@ -314,7 +314,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(_isSignUp
-                        ? 'Deja un compte ?'
+                        ? 'Déjà un compte ?'
                         : 'Pas encore de compte ?'),
                     TextButton(
                       onPressed: () {
@@ -323,7 +323,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           _errorMessage = null;
                         });
                       },
-                      child: Text(_isSignUp ? 'Se connecter' : 'Creer un compte'),
+                      child: Text(_isSignUp ? 'Se connecter' : 'Créer un compte'),
                     ),
                   ],
                 ),

@@ -9,6 +9,22 @@ final mealReminderServiceProvider = Provider<MealReminderService>((ref) {
   return MealReminderService(ref);
 });
 
+/// Replanifie les rappels une fois la famille chargee au demarrage.
+/// Sans cela, les notifications planifiees sont perdues apres un
+/// redemarrage du telephone et le service n'est jamais initialise
+/// en dehors de l'ecran de reglages.
+final reminderBootstrapProvider = Provider<void>((ref) {
+  ref.listen(currentFamilyProvider, (previous, next) async {
+    final family = next.value;
+    if (family == null || !family.settings.notificationsEnabled) return;
+    // Ne replanifie qu'au premier chargement ou changement de famille
+    if (previous?.value?.id == family.id) return;
+
+    await ref.read(notificationServiceProvider).initialize();
+    await ref.read(mealReminderServiceProvider).scheduleReminders();
+  });
+});
+
 /// Service for scheduling meal planning reminders
 class MealReminderService {
   final Ref _ref;
@@ -42,15 +58,14 @@ class MealReminderService {
 
     // Schedule reminders for each enabled meal
     if (enabledMeals.contains('breakfast')) {
-      // Breakfast reminder (default 7:00, remind at 7:00 - reminderMinutes the day before)
-      final reminderHour = 7 - (reminderMinutes ~/ 60);
-      final reminderMinute = 60 - (reminderMinutes % 60);
+      // Breakfast reminder (default 7:00, remind at configured time before)
+      final reminderTime = _calculateReminderTime(7, 0, reminderMinutes);
       await notificationService.scheduleDailyNotification(
         id: NotificationIds.breakfastReminder,
-        title: 'Petit-dejeuner non planifie',
-        body: 'N\'oubliez pas de planifier le petit-dejeuner de demain !',
-        hour: reminderHour < 0 ? 20 : reminderHour, // Previous day evening if needed
-        minute: reminderMinute >= 60 ? 0 : reminderMinute,
+        title: 'Petit-déjeuner non planifié',
+        body: 'N\'oubliez pas de planifier le petit-déjeuner de demain !',
+        hour: reminderTime.hour,
+        minute: reminderTime.minute,
         payload: 'breakfast',
       );
     }
@@ -61,8 +76,8 @@ class MealReminderService {
       final reminderTime = _calculateReminderTime(lunchHour, 0, reminderMinutes);
       await notificationService.scheduleDailyNotification(
         id: NotificationIds.lunchReminder,
-        title: 'Dejeuner non planifie',
-        body: 'Pensez a planifier le dejeuner !',
+        title: 'Déjeuner non planifié',
+        body: 'Pensez à planifier le déjeuner !',
         hour: reminderTime.hour,
         minute: reminderTime.minute,
         payload: 'lunch',
@@ -75,8 +90,8 @@ class MealReminderService {
       final reminderTime = _calculateReminderTime(dinnerHour, 0, reminderMinutes);
       await notificationService.scheduleDailyNotification(
         id: NotificationIds.dinnerReminder,
-        title: 'Diner non planifie',
-        body: 'N\'oubliez pas de planifier le diner !',
+        title: 'Dîner non planifié',
+        body: 'N\'oubliez pas de planifier le dîner !',
         hour: reminderTime.hour,
         minute: reminderTime.minute,
         payload: 'dinner',
@@ -126,7 +141,7 @@ class MealReminderService {
     if (unplannedMeals.isNotEmpty) {
       await notificationService.showNotification(
         id: 100,
-        title: 'Repas non planifies',
+        title: 'Repas non planifiés',
         body: 'Aujourd\'hui: ${unplannedMeals.join(", ")}',
         payload: 'unplanned',
       );
@@ -135,10 +150,10 @@ class MealReminderService {
 
   String _getMealLabel(String mealType) {
     return switch (mealType) {
-      'breakfast' => 'Petit-dej',
-      'lunch' => 'Dejeuner',
-      'snack' => 'Gouter',
-      'dinner' => 'Diner',
+      'breakfast' => 'Petit-déj',
+      'lunch' => 'Déjeuner',
+      'snack' => 'Goûter',
+      'dinner' => 'Dîner',
       _ => mealType,
     };
   }

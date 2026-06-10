@@ -105,7 +105,7 @@ class _EditRecipeScreenState extends ConsumerState<EditRecipeScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Recette mise a jour'),
+            content: Text('Recette mise à jour'),
             backgroundColor: AppColors.success,
           ),
         );
@@ -131,7 +131,7 @@ class _EditRecipeScreenState extends ConsumerState<EditRecipeScreen> {
         final unitController = TextEditingController();
 
         return AlertDialog(
-          title: const Text('Ajouter un ingredient'),
+          title: const Text('Ajouter un ingrédient'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -146,7 +146,7 @@ class _EditRecipeScreenState extends ConsumerState<EditRecipeScreen> {
                   Expanded(
                     child: TextField(
                       controller: amountController,
-                      decoration: const InputDecoration(labelText: 'Quantite'),
+                      decoration: const InputDecoration(labelText: 'Quantité'),
                       keyboardType: TextInputType.number,
                     ),
                   ),
@@ -154,7 +154,7 @@ class _EditRecipeScreenState extends ConsumerState<EditRecipeScreen> {
                   Expanded(
                     child: TextField(
                       controller: unitController,
-                      decoration: const InputDecoration(labelText: 'Unite'),
+                      decoration: const InputDecoration(labelText: 'Unité'),
                     ),
                   ),
                 ],
@@ -197,7 +197,7 @@ class _EditRecipeScreenState extends ConsumerState<EditRecipeScreen> {
         final unitController = TextEditingController(text: ingredient.unit ?? '');
 
         return AlertDialog(
-          title: const Text('Modifier l\'ingredient'),
+          title: const Text('Modifier l\'ingrédient'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -212,7 +212,7 @@ class _EditRecipeScreenState extends ConsumerState<EditRecipeScreen> {
                   Expanded(
                     child: TextField(
                       controller: amountController,
-                      decoration: const InputDecoration(labelText: 'Quantite'),
+                      decoration: const InputDecoration(labelText: 'Quantité'),
                       keyboardType: TextInputType.number,
                     ),
                   ),
@@ -220,7 +220,7 @@ class _EditRecipeScreenState extends ConsumerState<EditRecipeScreen> {
                   Expanded(
                     child: TextField(
                       controller: unitController,
-                      decoration: const InputDecoration(labelText: 'Unite'),
+                      decoration: const InputDecoration(labelText: 'Unité'),
                     ),
                   ),
                 ],
@@ -263,12 +263,12 @@ class _EditRecipeScreenState extends ConsumerState<EditRecipeScreen> {
         final controller = TextEditingController();
 
         return AlertDialog(
-          title: const Text('Ajouter une etape'),
+          title: const Text('Ajouter une étape'),
           content: TextField(
             controller: controller,
             decoration: const InputDecoration(
               labelText: 'Instruction',
-              hintText: 'Decrire l\'etape...',
+              hintText: 'Décrire l\'étape...',
             ),
             maxLines: 3,
             autofocus: true,
@@ -299,7 +299,7 @@ class _EditRecipeScreenState extends ConsumerState<EditRecipeScreen> {
         final controller = TextEditingController(text: _instructions[index]);
 
         return AlertDialog(
-          title: Text('Etape ${index + 1}'),
+          title: Text('Étape ${index + 1}'),
           content: TextField(
             controller: controller,
             decoration: const InputDecoration(labelText: 'Instruction'),
@@ -444,7 +444,7 @@ class _EditRecipeScreenState extends ConsumerState<EditRecipeScreen> {
                     Icon(Icons.shopping_basket, color: AppColors.primary),
                     const SizedBox(width: 8),
                     const Text(
-                      'Ingredients',
+                      'Ingrédients',
                       style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                   ],
@@ -458,7 +458,7 @@ class _EditRecipeScreenState extends ConsumerState<EditRecipeScreen> {
             const SizedBox(height: 8),
             if (_ingredients.isEmpty)
               const Text(
-                'Aucun ingredient',
+                'Aucun ingrédient',
                 style: TextStyle(color: AppColors.textSecondary),
               )
             else

@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/utils/ingredient_matcher.dart';
 import '../../family/data/family_repository.dart';
 import '../../recipes/data/recipe_repository.dart';
 import '../../recipes/domain/recipe.dart';
@@ -56,10 +57,9 @@ final suggestedRecipesProvider = Provider<List<RecipeSuggestion>>((ref) {
 
         if (needed.isEmpty) continue;
 
-        final matched = needed.where((name) {
-          return availableNames.any((available) =>
-              available.contains(name) || name.contains(available));
-        }).length;
+        final matched = needed
+            .where((name) => IngredientMatcher.matchesAny(name, availableNames))
+            .length;
 
         final matchPercent = matched / needed.length;
 
@@ -71,8 +71,8 @@ final suggestedRecipesProvider = Provider<List<RecipeSuggestion>>((ref) {
             totalIngredients: needed.length,
             matchPercent: matchPercent,
             missingIngredients: needed
-                .where((name) => !availableNames.any((available) =>
-                    available.contains(name) || name.contains(available)))
+                .where((name) =>
+                    !IngredientMatcher.matchesAny(name, availableNames))
                 .toList(),
           ));
         }
@@ -179,6 +179,15 @@ class PantryRepository {
     await _pantryRef(familyId).doc(item.id).update(item.toFirestore());
   }
 
+  /// Update only the quantity of an item
+  Future<void> updateQuantity(
+    String familyId,
+    String itemId,
+    double? quantity,
+  ) async {
+    await _pantryRef(familyId).doc(itemId).update({'quantity': quantity});
+  }
+
   /// Remove an item
   Future<void> removeItem(String familyId, String itemId) async {
     await _pantryRef(familyId).doc(itemId).delete();
@@ -202,12 +211,11 @@ class PantryRepository {
 
   /// Check if ingredient is available in pantry
   Future<bool> hasIngredient(String familyId, String ingredientName) async {
-    final normalized = ingredientName.toLowerCase().trim();
     final snapshot = await _pantryRef(familyId).get();
 
     return snapshot.docs.any((doc) {
-      final name = (doc.data()['name'] as String?)?.toLowerCase().trim() ?? '';
-      return name.contains(normalized) || normalized.contains(name);
+      final name = (doc.data()['name'] as String?) ?? '';
+      return name.isNotEmpty && IngredientMatcher.matches(name, ingredientName);
     });
   }
 

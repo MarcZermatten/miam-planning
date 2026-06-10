@@ -90,16 +90,21 @@ class DishRepository {
   }
 
   /// Add portions to freezer
+  /// Transaction: deux membres de la famille peuvent modifier le meme plat
+  /// en meme temps sans s'ecraser mutuellement
   Future<void> addToFreezer({
     required String familyId,
     required String dishId,
     required int portions,
   }) async {
-    final dish = await getDish(familyId, dishId);
-    if (dish == null) return;
+    final docRef = _dishesCollection(familyId).doc(dishId);
+    await _firestore.runTransaction((transaction) async {
+      final snapshot = await transaction.get(docRef);
+      if (!snapshot.exists) return;
 
-    final updated = dish.addFrozenPortions(portions);
-    await updateDish(familyId, updated);
+      final dish = Dish.fromFirestore(snapshot);
+      transaction.update(docRef, dish.addFrozenPortions(portions).toFirestore());
+    });
   }
 
   /// Use portions from freezer
@@ -108,11 +113,14 @@ class DishRepository {
     required String dishId,
     required int portions,
   }) async {
-    final dish = await getDish(familyId, dishId);
-    if (dish == null) return;
+    final docRef = _dishesCollection(familyId).doc(dishId);
+    await _firestore.runTransaction((transaction) async {
+      final snapshot = await transaction.get(docRef);
+      if (!snapshot.exists) return;
 
-    final updated = dish.useFrozenPortions(portions);
-    await updateDish(familyId, updated);
+      final dish = Dish.fromFirestore(snapshot);
+      transaction.update(docRef, dish.useFrozenPortions(portions).toFirestore());
+    });
   }
 
   /// Link a recipe to a dish

@@ -76,7 +76,7 @@ class MealStatsCard extends ConsumerWidget {
             color: AppColors.info,
             title: 'Suggestion',
             message:
-                'Ca fait ${stats.neglectedDish!.value} jours sans ${_getDishName(stats, stats.neglectedDish!.key)}',
+                'Ça fait ${stats.neglectedDish!.value} jours sans ${_getDishName(stats, stats.neglectedDish!.key)}',
           ),
       ],
     );
@@ -172,7 +172,7 @@ class MealStatsCard extends ConsumerWidget {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Pas encore de donnees',
+                'Pas encore de données',
                 style: TextStyle(
                   fontSize: 12,
                   color: AppColors.textHint,

@@ -42,7 +42,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
 
     try {
       final user = ref.read(currentUserProvider);
-      if (user == null) throw Exception('Non connecte');
+      if (user == null) throw Exception('Non connecté');
 
       final familyRepo = ref.read(familyRepositoryProvider);
       final family = await familyRepo.createFamily(
@@ -56,7 +56,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
         context.go(AppRoutes.home);
       }
     } catch (e) {
-      setState(() => _errorMessage = 'Erreur lors de la creation: $e');
+      setState(() => _errorMessage = 'Erreur lors de la création: $e');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -65,7 +65,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
   Future<void> _joinFamily() async {
     final code = _inviteCodeController.text.trim().toUpperCase();
     if (code.isEmpty || code.length != 6) {
-      setState(() => _errorMessage = 'Entrez un code a 6 caracteres');
+      setState(() => _errorMessage = 'Entrez un code à 6 caractères');
       return;
     }
 
@@ -76,7 +76,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
 
     try {
       final user = ref.read(currentUserProvider);
-      if (user == null) throw Exception('Non connecte');
+      if (user == null) throw Exception('Non connecté');
 
       final familyRepo = ref.read(familyRepositoryProvider);
       final family = await familyRepo.joinFamily(
@@ -136,7 +136,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Creez une nouvelle famille ou rejoignez-en une existante',
+                'Créez une nouvelle famille ou rejoignez-en une existante',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AppColors.textSecondary),
               ),
@@ -152,7 +152,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: _buildTab('Creer', _isCreating, () {
+                      child: _buildTab('Créer', _isCreating, () {
                         setState(() => _isCreating = true);
                       }),
                     ),
@@ -203,7 +203,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                 ),
                 const SizedBox(height: 16),
                 const Text(
-                  'Un code d\'invitation sera genere pour inviter d\'autres membres.',
+                  'Un code d\'invitation sera généré pour inviter d\'autres membres.',
                   style: TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: 13,
@@ -225,7 +225,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                 ),
                 const SizedBox(height: 16),
                 const Text(
-                  'Demandez le code a un membre de la famille que vous souhaitez rejoindre.',
+                  'Demandez le code à un membre de la famille que vous souhaitez rejoindre.',
                   style: TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: 13,
@@ -253,7 +253,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                           color: Colors.white,
                         ),
                       )
-                    : Text(_isCreating ? 'Creer ma famille' : 'Rejoindre'),
+                    : Text(_isCreating ? 'Créer ma famille' : 'Rejoindre'),
               ),
             ],
           ),

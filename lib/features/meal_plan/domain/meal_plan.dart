@@ -129,11 +129,11 @@ class MealAssignment {
 
   /// Get nutritional status message
   String get nutritionalStatus {
-    if (isEmpty) return 'Non planifie';
+    if (isEmpty) return 'Non planifié';
     if (isNutritionallyComplete) return 'Repas complet';
     final missing = <String>[];
-    if (!hasVegetable) missing.add('legume');
-    if (!hasStarch) missing.add('feculent');
+    if (!hasVegetable) missing.add('légume');
+    if (!hasStarch) missing.add('féculent');
     return 'Manque: ${missing.join(', ')}';
   }
 

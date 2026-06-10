@@ -109,7 +109,7 @@ class RecipeDetailScreen extends ConsumerWidget {
 
                       // Ingredients
                       _buildSection(
-                        'Ingredients',
+                        'Ingrédients',
                         Icons.shopping_basket_outlined,
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -187,7 +187,7 @@ class RecipeDetailScreen extends ConsumerWidget {
                       if (recipe.allergens.isNotEmpty) ...[
                         const SizedBox(height: 24),
                         _buildSection(
-                          'Allergenes',
+                          'Allergènes',
                           Icons.warning_amber,
                           Wrap(
                             spacing: 8,
@@ -217,8 +217,8 @@ class RecipeDetailScreen extends ConsumerWidget {
                 icon: const Icon(Icons.restaurant),
                 label: Text(
                   recipe.timesCooked > 0
-                      ? 'Cuisine (${recipe.timesCooked}x)'
-                      : 'Marquer comme cuisine',
+                      ? 'Cuisiné (${recipe.timesCooked}x)'
+                      : 'Marquer comme cuisiné',
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
@@ -425,7 +425,7 @@ class RecipeDetailScreen extends ConsumerWidget {
                 if (isKid) ...[
                   Builder(
                     builder: (dialogContext) => Text(
-                      'Comment c\'etait ?',
+                      'Comment c\'était ?',
                       style: TextStyle(fontSize: 14, color: dialogContext.colorTextSecondary),
                     ),
                   ),

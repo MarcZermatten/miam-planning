@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/services/meal_reminder_service.dart';
 import '../../../../routing/app_router.dart';
 import '../../../auth/data/auth_repository.dart';
 import '../../../family/data/family_repository.dart';
@@ -16,6 +17,9 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Replanifie les rappels de repas au demarrage (perdus apres reboot)
+    ref.watch(reminderBootstrapProvider);
+
     final today = DateTime.now();
     final dayName = AppConstants.weekDays[today.weekday - 1];
     final currentUser = ref.watch(currentUserProvider);
@@ -95,7 +99,7 @@ class HomeScreen extends ConsumerWidget {
                     final color = _getMealColor(mealType);
 
                     // Format meal display with accompaniment
-                    String mealDisplay = 'Non planifie';
+                    String mealDisplay = 'Non planifié';
                     if (assignment != null && assignment.isNotEmpty) {
                       mealDisplay = assignment.recipeTitle;
                       if (assignment.accompaniment != null &&
@@ -191,7 +195,7 @@ class HomeScreen extends ConsumerWidget {
                     return _buildSuggestionCard(
                       context,
                       suggestion.recipe.title,
-                      '${(suggestion.matchPercent * 100).round()}% ingredients',
+                      '${(suggestion.matchPercent * 100).round()}% ingrédients',
                       suggestion.recipe.imageUrl,
                       () => context.push('/recipes/${suggestion.recipe.id}'),
                     );

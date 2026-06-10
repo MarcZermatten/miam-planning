@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/utils/ingredient_matcher.dart';
 import '../../family/data/family_repository.dart';
 import '../domain/recipe.dart';
 
@@ -166,20 +167,18 @@ final leftoverSuggestionsProvider = Provider<List<Recipe>>((ref) {
                 .map((i) => i.name.toLowerCase())
                 .toSet();
             // At least 1 ingredient in common
-            return recipeIngredients.any((i) =>
-                recentIngredients.any((recent) => i.contains(recent) || recent.contains(i)));
+            return recipeIngredients.any(
+                (i) => IngredientMatcher.matchesAny(i, recentIngredients));
           })
           .toList();
 
       // Sort by match count
       suggestions.sort((a, b) {
         int matchA = a.ingredients
-            .where((i) => recentIngredients.any((r) =>
-                i.name.toLowerCase().contains(r) || r.contains(i.name.toLowerCase())))
+            .where((i) => IngredientMatcher.matchesAny(i.name, recentIngredients))
             .length;
         int matchB = b.ingredients
-            .where((i) => recentIngredients.any((r) =>
-                i.name.toLowerCase().contains(r) || r.contains(i.name.toLowerCase())))
+            .where((i) => IngredientMatcher.matchesAny(i.name, recentIngredients))
             .length;
         return matchB.compareTo(matchA);
       });

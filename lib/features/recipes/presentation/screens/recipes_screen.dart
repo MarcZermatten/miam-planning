@@ -115,7 +115,7 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
             },
           ),
           FilterChip(
-            label: const Text('Approuve enfants'),
+            label: const Text('Approuvé enfants'),
             selected: filter.isKidApproved == true,
             onSelected: (selected) {
               ref.read(recipeFilterProvider.notifier).state =
@@ -157,7 +157,7 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Ajoutez votre premiere recette !',
+            'Ajoutez votre première recette !',
             style: TextStyle(color: context.colorTextHint),
           ),
           const SizedBox(height: 24),

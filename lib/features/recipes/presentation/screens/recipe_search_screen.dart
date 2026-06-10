@@ -312,7 +312,7 @@ class _RecipeSearchScreenState extends ConsumerState<RecipeSearchScreen> {
               },
             ),
             ListTile(
-              title: const Text('3 etoiles ou plus'),
+              title: const Text('3 étoiles ou plus'),
               leading: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: List.generate(3, (_) => const Icon(Icons.star, color: Colors.amber, size: 18)),
@@ -324,7 +324,7 @@ class _RecipeSearchScreenState extends ConsumerState<RecipeSearchScreen> {
               },
             ),
             ListTile(
-              title: const Text('4 etoiles ou plus'),
+              title: const Text('4 étoiles ou plus'),
               leading: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: List.generate(4, (_) => const Icon(Icons.star, color: Colors.amber, size: 18)),
@@ -368,7 +368,7 @@ class _RecipeSearchScreenState extends ConsumerState<RecipeSearchScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Tapez un ingredient ou un plat',
+              'Tapez un ingrédient ou un plat',
               style: TextStyle(color: context.colorTextHint, fontSize: 14),
             ),
           ],
@@ -384,12 +384,12 @@ class _RecipeSearchScreenState extends ConsumerState<RecipeSearchScreen> {
             Icon(Icons.search_off, size: 64, color: context.colorTextHint),
             const SizedBox(height: 16),
             Text(
-              'Aucun resultat',
+              'Aucun résultat',
               style: TextStyle(color: context.colorTextSecondary, fontSize: 16),
             ),
             const SizedBox(height: 8),
             Text(
-              'Essayez avec d\'autres mots-cles',
+              'Essayez avec d\'autres mots-clés',
               style: TextStyle(color: context.colorTextHint, fontSize: 14),
             ),
           ],
@@ -407,7 +407,7 @@ class _RecipeSearchScreenState extends ConsumerState<RecipeSearchScreen> {
             Icon(Icons.filter_alt_off, size: 64, color: context.colorTextHint),
             const SizedBox(height: 16),
             Text(
-              'Aucun resultat avec ces filtres',
+              'Aucun résultat avec ces filtres',
               style: TextStyle(color: context.colorTextSecondary, fontSize: 16),
             ),
             const SizedBox(height: 8),
