@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "468767635530-7p2unisss6r4438uqbf8dm96dhaolp5e.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "ch.zemax.miam_planning",
+            "certificate_hash": "366a391c0b9ba8c0d24c0879c9082ce678179aba"
+          }
+        },
+        {
           "client_id": "468767635530-rkn3b3dnigohmgkstch6r0nbblh1fsia.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
