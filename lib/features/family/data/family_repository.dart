@@ -202,6 +202,8 @@ class FamilyRepository {
     bool isKid = false,
     List<String>? allergies,
     List<String>? restrictions,
+    int? colorValue,
+    DateTime? birthDate,
   }) async {
     final docRef = _membersRef(familyId).doc();
     final member = FamilyMember(
@@ -213,6 +215,8 @@ class FamilyRepository {
       allergies: allergies ?? [],
       restrictions: restrictions ?? [],
       joinedAt: DateTime.now(),
+      colorValue: colorValue,
+      birthDate: birthDate,
     );
 
     await docRef.set(member.toFirestore());
@@ -236,9 +240,24 @@ class FamilyRepository {
     await _membersRef(familyId).doc(member.id).update(member.toFirestore());
   }
 
+  /// Met a jour quelques champs d'un membre sans toucher aux autres.
+  /// Les DateTime sont convertis en Timestamp, null efface le champ.
+  Future<void> updateMemberFields(
+    String familyId,
+    String memberId,
+    Map<String, Object?> fields,
+  ) async {
+    final data = fields.map(
+      (key, value) => MapEntry(key, value is DateTime ? Timestamp.fromDate(value) : value),
+    );
+    await _membersRef(familyId).doc(memberId).update(data);
+  }
+
   /// Remove member from family
   Future<void> removeMember(String familyId, String memberId, String odauyX6H2Z) async {
     await _membersRef(familyId).doc(memberId).delete();
+    // Les membres sans compte (enfants) n'ont pas de document utilisateur
+    if (odauyX6H2Z.isEmpty) return;
     await _updateUserFamilies(odauyX6H2Z, familyId, add: false);
   }
 

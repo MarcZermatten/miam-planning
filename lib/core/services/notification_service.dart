@@ -115,6 +115,7 @@ class NotificationService {
     required String body,
     required DateTime scheduledTime,
     String? payload,
+    bool exact = true,
   }) async {
     const androidDetails = AndroidNotificationDetails(
       'popote_reminders',
@@ -142,7 +143,9 @@ class NotificationService {
       body,
       tz.TZDateTime.from(scheduledTime, tz.local),
       details,
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      androidScheduleMode: exact
+          ? AndroidScheduleMode.exactAllowWhileIdle
+          : AndroidScheduleMode.inexactAllowWhileIdle,
       payload: payload,
     );
 
@@ -221,4 +224,8 @@ class NotificationIds {
   static const int lunchReminder = 2;
   static const int dinnerReminder = 3;
   static const int weeklyPlanningReminder = 10;
+
+  /// Plage reservee aux rappels du portefeuille (echeances, sante)
+  static const int walletFirst = 20000;
+  static const int walletLast = 20999;
 }

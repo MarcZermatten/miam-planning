@@ -13,6 +13,9 @@ import '../../../auth/data/auth_repository.dart';
 import '../../data/family_repository.dart';
 import '../../domain/family.dart';
 import '../../domain/family_member.dart';
+import '../../domain/member_colors.dart';
+import '../../../wallet/presentation/screens/card_form_screen.dart' show ColorChoiceRow;
+import '../../../wallet/presentation/widgets/wallet_widgets.dart' show DateField, confirmDelete;
 
 class FamilySettingsScreen extends ConsumerStatefulWidget {
   const FamilySettingsScreen({super.key});
@@ -76,6 +79,12 @@ class _FamilySettingsScreenState extends ConsumerState<FamilySettingsScreen> {
                     ...members.map((m) => _buildMemberCard(m, currentUser?.uid)),
                     const SizedBox(height: 8),
                     _buildInviteButton(family.inviteCode),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: () => _showAddChildDialog(members),
+                      icon: const Icon(Icons.child_care),
+                      label: const Text('Ajouter un enfant'),
+                    ),
                   ],
                 ),
               ),
@@ -244,7 +253,10 @@ class _FamilySettingsScreenState extends ConsumerState<FamilySettingsScreen> {
       child: ListTile(
         onTap: () => _showMemberEditDialog(member),
         leading: CircleAvatar(
-          backgroundColor: member.isKid ? AppColors.fruits : AppColors.secondary,
+          backgroundColor: MemberColors.of(
+            member,
+            ref.watch(familyMembersProvider).value ?? const [],
+          ),
           child: Icon(
             member.isKid ? Icons.child_care : Icons.person,
             color: Colors.white,
@@ -297,6 +309,9 @@ class _FamilySettingsScreenState extends ConsumerState<FamilySettingsScreen> {
     bool isKid = member.isKid;
     bool isPickyEater = member.isPickyEater;
     final avoidController = TextEditingController();
+    final nameController = TextEditingController(text: member.name);
+    final allMembers = ref.read(familyMembersProvider).value ?? const <FamilyMember>[];
+    Color color = MemberColors.of(member, allMembers);
 
     showDialog(
       context: context,
@@ -308,6 +323,25 @@ class _FamilySettingsScreenState extends ConsumerState<FamilySettingsScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (!member.hasAccount) ...[
+                  TextField(
+                    controller: nameController,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(labelText: 'Prénom'),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                const Text(
+                  'Couleur',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                ColorChoiceRow(
+                  colors: MemberColors.palette,
+                  selected: color,
+                  onChanged: (c) => setState(() => color = c),
+                ),
+                const Divider(height: 32),
                 // Is kid toggle
                 SwitchListTile(
                   value: isKid,
@@ -414,6 +448,19 @@ class _FamilySettingsScreenState extends ConsumerState<FamilySettingsScreen> {
             ),
           ),
           actions: [
+            if (!member.hasAccount)
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: AppColors.error),
+                onPressed: () async {
+                  final ok = await confirmDelete(context, member.name);
+                  if (!ok || !context.mounted) return;
+                  Navigator.pop(context);
+                  final familyId = ref.read(currentFamilyIdProvider);
+                  if (familyId == null) return;
+                  await ref.read(familyRepositoryProvider).removeMember(familyId, member.id, '');
+                },
+                child: const Text('Retirer'),
+              ),
             TextButton(
               onPressed: () => Navigator.pop(context),
               child: const Text('Annuler'),
@@ -424,7 +471,10 @@ class _FamilySettingsScreenState extends ConsumerState<FamilySettingsScreen> {
                 final familyId = ref.read(currentFamilyIdProvider);
                 if (familyId == null) return;
 
+                final newName = nameController.text.trim();
                 final updated = member.copyWith(
+                  name: member.hasAccount || newName.isEmpty ? null : newName,
+                  colorValue: color.toARGB32(),
                   allergies: selectedAllergies,
                   isKid: isKid,
                   isPickyEater: isPickyEater,
@@ -440,8 +490,87 @@ class _FamilySettingsScreenState extends ConsumerState<FamilySettingsScreen> {
     );
   }
 
-  Widget _buildInviteButton(String? inviteCode) {
-    return OutlinedButton.icon(
+  void _showAddChildDialog(List<FamilyMember> members) {
+    final nameController = TextEditingController();
+    DateTime? birthDate;
+    // Premiere couleur encore libre
+    final used = members.map((m) => MemberColors.of(m, members).toARGB32()).toSet();
+    Color color = MemberColors.palette.firstWhere(
+      (c) => !used.contains(c.toARGB32()),
+      orElse: () => MemberColors.palette.first,
+    );
+    final now = DateTime.now();
+
+    showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: const Text('Ajouter un enfant'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  "Un enfant n'a pas besoin de compte : il sert à ranger ses documents, sa santé et ses goûts.",
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: nameController,
+                  autofocus: true,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(labelText: 'Prénom'),
+                ),
+                const SizedBox(height: 16),
+                DateField(
+                  label: 'Date de naissance',
+                  value: birthDate,
+                  firstDate: DateTime(now.year - 25),
+                  lastDate: now,
+                  onChanged: (d) => setState(() => birthDate = d),
+                ),
+                const SizedBox(height: 16),
+                const Text('Couleur', style: TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                ColorChoiceRow(
+                  colors: MemberColors.palette,
+                  selected: color,
+                  onChanged: (c) => setState(() => color = c),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Annuler'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final name = nameController.text.trim();
+                if (name.isEmpty) return;
+                Navigator.pop(context);
+                final familyId = ref.read(currentFamilyIdProvider);
+                if (familyId == null) return;
+                await ref.read(familyRepositoryProvider).addMember(
+                      familyId: familyId,
+                      odauyX6H2Z: '',
+                      name: name,
+                      role: FamilyRole.child,
+                      isKid: true,
+                      colorValue: color.toARGB32(),
+                      birthDate: birthDate,
+                    );
+              },
+              child: const Text('Ajouter'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInviteButton(String? inviteCode) {    return OutlinedButton.icon(
       onPressed: () {
         if (inviteCode != null) {
           _showInviteDialog(inviteCode);

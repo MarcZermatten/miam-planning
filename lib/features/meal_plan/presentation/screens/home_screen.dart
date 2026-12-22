@@ -12,6 +12,8 @@ import '../../data/meal_plan_repository.dart';
 import '../widgets/freezer_card.dart';
 import '../widgets/meal_stats_card.dart';
 import '../widgets/wines_alert_card.dart';
+import '../../../wallet/data/wallet_reminder_service.dart';
+import '../../../wallet/presentation/widgets/deadlines_card.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -20,6 +22,8 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Replanifie les rappels de repas au demarrage (perdus apres reboot)
     ref.watch(reminderBootstrapProvider);
+    // Rappels du portefeuille (echeances de documents, sante)
+    ref.watch(walletReminderBootstrapProvider);
 
     final today = DateTime.now();
     final dayName = AppConstants.weekDays[today.weekday - 1];
@@ -56,7 +60,13 @@ class HomeScreen extends ConsumerWidget {
         ),
         actions: [
           IconButton(
+            icon: const Icon(Icons.wallet_outlined),
+            tooltip: 'Portefeuille',
+            onPressed: () => context.push(AppRoutes.wallet),
+          ),
+          IconButton(
             icon: const Icon(Icons.family_restroom),
+            tooltip: 'Ma famille',
             onPressed: () => context.push(AppRoutes.familySettings),
           ),
         ],
@@ -132,6 +142,9 @@ class HomeScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 24),
 
+            // Echeances proches (documents, sante)
+            const DeadlinesCard(),
+
             // Quick actions
             const Text(
               'Actions rapides',
@@ -141,12 +154,28 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 12),
-            _buildQuickAction(
-              context,
-              'Ajouter recette',
-              Icons.add_circle_outline,
-              AppColors.primaryMedium,
-              () => context.push(AppRoutes.addRecipe),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildQuickAction(
+                    context,
+                    'Ajouter recette',
+                    Icons.add_circle_outline,
+                    context.colorPrimaryDark,
+                    () => context.push(AppRoutes.addRecipe),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _buildQuickAction(
+                    context,
+                    'Portefeuille',
+                    Icons.wallet_outlined,
+                    context.colorPrimaryDark,
+                    () => context.push(AppRoutes.wallet),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 24),
 

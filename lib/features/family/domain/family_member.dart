@@ -22,6 +22,12 @@ class FamilyMember {
   final bool isPickyEater;
   final List<String> safeIngredients; // Ingredients the kid eats without issues
   final List<String> avoidIngredients; // Ingredients the kid refuses
+  // Profil (hub famille)
+  final int? colorValue; // Couleur du membre (ARGB), null = couleur par defaut
+  final DateTime? birthDate;
+  final String? doctor; // Pediatre / medecin traitant
+  final String? insuranceNumber; // N. d'assure caisse maladie
+  final String? bloodType;
 
   FamilyMember({
     required this.id,
@@ -36,7 +42,15 @@ class FamilyMember {
     this.isPickyEater = false,
     this.safeIngredients = const [],
     this.avoidIngredients = const [],
+    this.colorValue,
+    this.birthDate,
+    this.doctor,
+    this.insuranceNumber,
+    this.bloodType,
   });
+
+  /// Membre sans compte (enfant ajoute par un parent)
+  bool get hasAccount => odauyX6H2Z.isNotEmpty;
 
   factory FamilyMember.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
@@ -56,6 +70,11 @@ class FamilyMember {
       isPickyEater: data['isPickyEater'] ?? false,
       safeIngredients: List<String>.from(data['safeIngredients'] ?? []),
       avoidIngredients: List<String>.from(data['avoidIngredients'] ?? []),
+      colorValue: data['colorValue'] as int?,
+      birthDate: (data['birthDate'] as Timestamp?)?.toDate(),
+      doctor: data['doctor'] as String?,
+      insuranceNumber: data['insuranceNumber'] as String?,
+      bloodType: data['bloodType'] as String?,
     );
   }
 
@@ -72,6 +91,11 @@ class FamilyMember {
       'isPickyEater': isPickyEater,
       'safeIngredients': safeIngredients,
       'avoidIngredients': avoidIngredients,
+      'colorValue': colorValue,
+      'birthDate': birthDate != null ? Timestamp.fromDate(birthDate!) : null,
+      'doctor': doctor,
+      'insuranceNumber': insuranceNumber,
+      'bloodType': bloodType,
     };
   }
 
@@ -85,6 +109,11 @@ class FamilyMember {
     bool? isPickyEater,
     List<String>? safeIngredients,
     List<String>? avoidIngredients,
+    int? colorValue,
+    DateTime? birthDate,
+    String? doctor,
+    String? insuranceNumber,
+    String? bloodType,
   }) {
     return FamilyMember(
       id: id,
@@ -99,6 +128,11 @@ class FamilyMember {
       isPickyEater: isPickyEater ?? this.isPickyEater,
       safeIngredients: safeIngredients ?? this.safeIngredients,
       avoidIngredients: avoidIngredients ?? this.avoidIngredients,
+      colorValue: colorValue ?? this.colorValue,
+      birthDate: birthDate ?? this.birthDate,
+      doctor: doctor ?? this.doctor,
+      insuranceNumber: insuranceNumber ?? this.insuranceNumber,
+      bloodType: bloodType ?? this.bloodType,
     );
   }
 }
