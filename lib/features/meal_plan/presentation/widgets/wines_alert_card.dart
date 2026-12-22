@@ -29,8 +29,7 @@ class WinesAlertCard extends ConsumerWidget {
         final toConsume = wines.where((wine) {
           // Priority 1: Wines with consumeBefore date approaching
           if (wine.consumeBefore != null) {
-            final daysLeft = wine.consumeBefore!.difference(now).inDays;
-            return daysLeft <= 60; // Within 60 days or expired
+            return wine.daysUntilConsumeBefore! <= 60; // Within 60 days or expired
           }
           // Priority 2: Old wines without consume date
           return wine.addedAt.isBefore(twoYearsAgo);

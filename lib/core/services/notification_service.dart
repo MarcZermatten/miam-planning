@@ -152,56 +152,6 @@ class NotificationService {
     debugPrint('Scheduled notification $id for $scheduledTime');
   }
 
-  /// Schedule a daily notification at a specific time
-  Future<void> scheduleDailyNotification({
-    required int id,
-    required String title,
-    required String body,
-    required int hour,
-    required int minute,
-    String? payload,
-  }) async {
-    const androidDetails = AndroidNotificationDetails(
-      'popote_daily',
-      'Rappels quotidiens',
-      channelDescription: 'Rappels quotidiens pour planifier vos repas',
-      importance: Importance.high,
-      priority: Priority.high,
-      icon: '@mipmap/ic_launcher',
-    );
-
-    const iosDetails = DarwinNotificationDetails(
-      presentAlert: true,
-      presentBadge: true,
-      presentSound: true,
-    );
-
-    const details = NotificationDetails(
-      android: androidDetails,
-      iOS: iosDetails,
-    );
-
-    // Calculate next occurrence
-    final now = DateTime.now();
-    var scheduledDate = DateTime(now.year, now.month, now.day, hour, minute);
-    if (scheduledDate.isBefore(now)) {
-      scheduledDate = scheduledDate.add(const Duration(days: 1));
-    }
-
-    await _notifications.zonedSchedule(
-      id,
-      title,
-      body,
-      tz.TZDateTime.from(scheduledDate, tz.local),
-      details,
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      matchDateTimeComponents: DateTimeComponents.time,
-      payload: payload,
-    );
-
-    debugPrint('Scheduled daily notification $id at $hour:$minute');
-  }
-
   /// Cancel a specific notification
   Future<void> cancelNotification(int id) async {
     await _notifications.cancel(id);
@@ -220,10 +170,15 @@ class NotificationService {
 
 /// Notification IDs
 class NotificationIds {
+  /// Anciens rappels quotidiens (jusqu'a la v1.6.0), encore annules au
+  /// demarrage car ils sonnaient meme quand le repas etait planifie
   static const int breakfastReminder = 1;
   static const int lunchReminder = 2;
   static const int dinnerReminder = 3;
-  static const int weeklyPlanningReminder = 10;
+
+  /// Plage reservee aux rappels de repas
+  static const int mealFirst = 100;
+  static const int mealLast = 199;
 
   /// Plage reservee aux rappels du portefeuille (echeances, sante)
   static const int walletFirst = 20000;

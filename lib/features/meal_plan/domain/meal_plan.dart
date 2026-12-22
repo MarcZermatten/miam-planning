@@ -364,9 +364,35 @@ class MealPlan {
     return setMeal(date, mealType, null);
   }
 
+  /// Reprend les repas de [source] aux memes jours de cette semaine, sans
+  /// toucher a ceux deja prevus. Les plats copies ne comptent pas comme
+  /// sortis du congelateur : aucune portion n'a ete prelevee pour eux.
+  MealPlan mergeWeekFrom(MealPlan source) {
+    var result = this;
+    for (var i = 0; i < 7; i++) {
+      final from = source.getMealsForDate(addDays(source.weekStart, i));
+      final day = addDays(weekStart, i);
+      from.meals.forEach((mealType, assignment) {
+        if (assignment == null || assignment.isEmpty) return;
+        final existing = result.getMealsForDate(day).getMeal(mealType);
+        if (existing != null && existing.isNotEmpty) return;
+        result = result.setMeal(
+          day,
+          mealType,
+          assignment.copyWith(
+            dishes: assignment.dishes
+                .map((d) => d.copyWith(fromFreezer: false))
+                .toList(),
+          ),
+        );
+      });
+    }
+    return result;
+  }
+
   /// Get all dates in this week
   List<DateTime> get weekDates {
-    return List.generate(7, (i) => weekStart.add(Duration(days: i)));
+    return List.generate(7, (i) => addDays(weekStart, i));
   }
 
   String _dateToKey(DateTime date) {
@@ -375,11 +401,22 @@ class MealPlan {
 
   /// Generate weekId from date
   static String getWeekId(DateTime date) {
-    // ISO week number calculation
-    final dayOfYear = date.difference(DateTime(date.year, 1, 1)).inDays + 1;
+    // Les identifiants deja enregistres jusqu'a fin 2026 ont ete calcules en
+    // heure locale (decales d'un jour en ete) : on les garde pour retrouver
+    // l'historique. Des 2027, calcul en UTC, insensible au changement d'heure.
+    final elapsed = date.year <= 2026
+        ? date.difference(DateTime(date.year, 1, 1))
+        : DateTime.utc(date.year, date.month, date.day)
+            .difference(DateTime.utc(date.year, 1, 1));
+    final dayOfYear = elapsed.inDays + 1;
     final weekOfYear = ((dayOfYear - date.weekday + 10) / 7).floor();
     return '${date.year}-W${weekOfYear.toString().padLeft(2, '0')}';
   }
+
+  /// Decale d'un nombre de jours du calendrier. Ajouter des Duration de 24 h
+  /// donne le dimanche 23 h au passage a l'heure d'hiver.
+  static DateTime addDays(DateTime date, int days) =>
+      DateTime(date.year, date.month, date.day + days);
 
   /// Get Monday of the week containing the given date
   static DateTime getWeekStart(DateTime date) {

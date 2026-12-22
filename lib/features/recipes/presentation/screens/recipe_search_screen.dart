@@ -54,7 +54,7 @@ class _RecipeSearchScreenState extends ConsumerState<RecipeSearchScreen> {
 
     try {
       final results = await RecipeSearchService.search(query, _selectedProvider);
-      setState(() => _results = results);
+      if (mounted) setState(() => _results = results);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -98,8 +98,6 @@ class _RecipeSearchScreenState extends ConsumerState<RecipeSearchScreen> {
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      filled: true,
-                      fillColor: Colors.white,
                     ),
                     textInputAction: TextInputAction.search,
                     onSubmitted: (_) => _search(),

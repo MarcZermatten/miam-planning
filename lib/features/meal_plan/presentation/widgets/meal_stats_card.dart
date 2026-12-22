@@ -28,7 +28,7 @@ class MealStatsCard extends ConsumerWidget {
               children: [
                 const Icon(Icons.insights, size: 20, color: AppColors.primary),
                 const SizedBox(width: 8),
-                const Text(
+                Text(
                   'Statistiques',
                   style: TextStyle(
                     fontSize: 18,
@@ -52,11 +52,11 @@ class MealStatsCard extends ConsumerWidget {
         Row(
           children: [
             Expanded(
-              child: _buildCompletionCard(stats),
+              child: _buildCompletionCard(context, stats),
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: _buildTopDishesCard(stats),
+              child: _buildTopDishesCard(context, stats),
             ),
           ],
         ),
@@ -76,13 +76,13 @@ class MealStatsCard extends ConsumerWidget {
             color: AppColors.info,
             title: 'Suggestion',
             message:
-                'Ça fait ${stats.neglectedDish!.value} jours sans ${_getDishName(stats, stats.neglectedDish!.key)}',
+                'Ça fait ${stats.neglectedDish!.value} jours sans ${stats.dishNames[stats.neglectedDish!.key]}',
           ),
       ],
     );
   }
 
-  Widget _buildCompletionCard(MealStatistics stats) {
+  Widget _buildCompletionCard(BuildContext context, MealStatistics stats) {
     final percent = (stats.completionRate * 100).round();
     final color = percent >= 70
         ? AppColors.success
@@ -100,11 +100,11 @@ class MealStatsCard extends ConsumerWidget {
               children: [
                 Icon(Icons.calendar_today, size: 16, color: color),
                 const SizedBox(width: 6),
-                const Text(
+                Text(
                   'Cette semaine',
                   style: TextStyle(
                     fontSize: 12,
-                    color: AppColors.textSecondary,
+                    color: context.colorTextSecondary,
                   ),
                 ),
               ],
@@ -126,9 +126,9 @@ class MealStatsCard extends ConsumerWidget {
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Text(
                     '${stats.mealsPlannedThisWeek}/${stats.totalMealsThisWeek}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: AppColors.textSecondary,
+                      color: context.colorTextSecondary,
                     ),
                   ),
                 ),
@@ -147,7 +147,7 @@ class MealStatsCard extends ConsumerWidget {
     );
   }
 
-  Widget _buildTopDishesCard(MealStatistics stats) {
+  Widget _buildTopDishesCard(BuildContext context, MealStatistics stats) {
     final topDishes = stats.topDishes.take(3).toList();
 
     if (topDishes.isEmpty) {
@@ -161,21 +161,21 @@ class MealStatsCard extends ConsumerWidget {
                 children: [
                   const Icon(Icons.favorite, size: 16, color: AppColors.error),
                   const SizedBox(width: 6),
-                  const Text(
-                    'Favoris du mois',
+                  Text(
+                    'Favoris récents',
                     style: TextStyle(
                       fontSize: 12,
-                      color: AppColors.textSecondary,
+                      color: context.colorTextSecondary,
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Pas encore de données',
                 style: TextStyle(
                   fontSize: 12,
-                  color: AppColors.textHint,
+                  color: context.colorTextHint,
                 ),
               ),
             ],
@@ -194,11 +194,11 @@ class MealStatsCard extends ConsumerWidget {
               children: [
                 const Icon(Icons.favorite, size: 16, color: AppColors.error),
                 const SizedBox(width: 6),
-                const Text(
-                  'Favoris du mois',
+                Text(
+                  'Favoris récents',
                   style: TextStyle(
                     fontSize: 12,
-                    color: AppColors.textSecondary,
+                    color: context.colorTextSecondary,
                   ),
                 ),
               ],
@@ -213,9 +213,9 @@ class MealStatsCard extends ConsumerWidget {
                   children: [
                     Text(
                       '${index + 1}.',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
-                        color: AppColors.textSecondary,
+                        color: context.colorTextSecondary,
                       ),
                     ),
                     const SizedBox(width: 4),
@@ -223,14 +223,14 @@ class MealStatsCard extends ConsumerWidget {
                       child: Text(
                         dish.dishName,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12),
+                        style: TextStyle(fontSize: 12),
                       ),
                     ),
                     Text(
                       '${dish.usageCount}x',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
-                        color: AppColors.textSecondary,
+                        color: context.colorTextSecondary,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -272,7 +272,7 @@ class MealStatsCard extends ConsumerWidget {
                   ),
                   Text(
                     message,
-                    style: const TextStyle(fontSize: 12),
+                    style: TextStyle(fontSize: 12),
                   ),
                 ],
               ),
@@ -281,12 +281,5 @@ class MealStatsCard extends ConsumerWidget {
         ),
       ),
     );
-  }
-
-  String _getDishName(MealStatistics stats, String dishId) {
-    final dish = stats.topDishes.where((d) => d.dishId == dishId).firstOrNull;
-    if (dish != null) return dish.dishName;
-    // Fallback - just return a shortened ID
-    return dishId.length > 10 ? '${dishId.substring(0, 10)}...' : dishId;
   }
 }

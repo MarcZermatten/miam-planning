@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:html/parser.dart' as html_parser;
 import '../domain/recipe.dart';
@@ -130,7 +131,7 @@ class RecipeScraper {
     if (ingredientList is List) {
       for (final item in ingredientList) {
         if (item is String && item.trim().isNotEmpty) {
-          ingredients.add(_parseIngredient(item));
+          ingredients.add(parseIngredient(item));
         }
       }
     }
@@ -139,7 +140,12 @@ class RecipeScraper {
     final instructions = <String>[];
     final instructionList = data['recipeInstructions'];
     if (instructionList is List) {
-      for (final item in instructionList) {
+      // Les recettes en plusieurs parties imbriquent leurs etapes
+      final steps = instructionList.expand((item) =>
+          item is Map && item['itemListElement'] is List
+              ? item['itemListElement'] as List
+              : [item]);
+      for (final item in steps) {
         if (item is String) {
           instructions.add(item.trim());
         } else if (item is Map) {
@@ -175,7 +181,7 @@ class RecipeScraper {
     if (duration == null) return 0;
 
     // Format ISO 8601: PT1H30M, PT30M, PT2H, etc.
-    final regex = RegExp(r'PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?');
+    final regex = RegExp(r'^P(?:\d+D)?T(?:(\d+)H)?(?:(\d+)M)?');
     final match = regex.firstMatch(duration);
 
     if (match != null) {
@@ -193,14 +199,45 @@ class RecipeScraper {
     return 0;
   }
 
+  /// Lit "500", "1,5", "1/2", "1 1/2" ou "1½" (null si illisible)
+  static double? _parseAmount(String? text) {
+    if (text == null || text.isEmpty) return null;
+    final parts = text
+        .replaceAll('½', ' 1/2')
+        .replaceAll('¼', ' 1/4')
+        .replaceAll('¾', ' 3/4')
+        .replaceAll(',', '.')
+        .replaceAll(RegExp(r'\s*/\s*'), '/')
+        .trim()
+        .split(RegExp(r'\s+'));
+
+    double total = 0;
+    for (final part in parts) {
+      final fraction = part.split('/');
+      final value = double.tryParse(fraction.first);
+      final divisor =
+          fraction.length == 2 ? double.tryParse(fraction.last) : 1.0;
+      if (value == null || divisor == null || divisor == 0) return null;
+      // "1 000 g" est mille, pas 1 + 0
+      if (part.length == 3 && total > 0 && !part.contains('/')) {
+        total = total * 1000 + value;
+      } else {
+        total += value / divisor;
+      }
+    }
+    return total;
+  }
+
   /// Parse une ligne d'ingredient en Ingredient
-  static Ingredient _parseIngredient(String text) {
+  @visibleForTesting
+  static Ingredient parseIngredient(String text) {
     // Patterns courants: "500 g de farine", "2 oeufs", "1/2 cuillere"
     final cleaned = text.replaceAll(RegExp(r'\s+'), ' ').trim();
 
-    // Essayer de parser quantite + unite + nom
+    // Quantite + unite + nom. L'unite doit etre un mot entier, sinon
+    // "2 gousses d'ail" devient "2 g" de "ousses d'ail".
     final regex = RegExp(
-      r'^([\d\s,./]+)?\s*(g|kg|ml|cl|l|dl|cs|cc|pcs?|tranches?)?\s*(?:de\s+)?(.+)$',
+      r"^([\d\s,./½¼¾]+)?\s*(?:(kg|g|ml|cl|dl|l|cs|cc|pcs?|tranches?)(?=[\s.]|$)\.?)?\s*(?:de\s+|d['’]\s*)?(.+)$",
       caseSensitive: false,
     );
 
@@ -211,22 +248,7 @@ class RecipeScraper {
       final unit = match.group(2)?.trim();
       final name = match.group(3)?.trim() ?? cleaned;
 
-      double? amount;
-      if (amountStr != null && amountStr.isNotEmpty) {
-        // Gerer les fractions
-        if (amountStr.contains('/')) {
-          final parts = amountStr.split('/');
-          if (parts.length == 2) {
-            final num = double.tryParse(parts[0].trim());
-            final den = double.tryParse(parts[1].trim());
-            if (num != null && den != null && den != 0) {
-              amount = num / den;
-            }
-          }
-        } else {
-          amount = double.tryParse(amountStr.replaceAll(',', '.'));
-        }
-      }
+      final amount = _parseAmount(amountStr);
 
       return Ingredient(
         name: name.isEmpty ? cleaned : name,

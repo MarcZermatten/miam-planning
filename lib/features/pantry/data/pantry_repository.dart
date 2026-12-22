@@ -76,19 +76,22 @@ class PantryRepository {
     required String familyId,
     required String text,
   }) async {
-    final lines = text.split(RegExp(r'[,\n]'));
+    // Une virgule entre deux chiffres est une decimale ("1,5 l de lait")
+    final names = text
+        .split(RegExp(r'\n|,(?!\d)|(?<!\d),'))
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty);
+
+    // Un seul lot : hors ligne, attendre chaque ecriture bloquerait la suite
+    final batch = _firestore.batch();
     final items = <PantryItem>[];
-
-    for (final line in lines) {
-      final trimmed = line.trim();
-      if (trimmed.isEmpty) continue;
-
-      final item = await addItem(
-        familyId: familyId,
-        name: trimmed,
-      );
+    for (final name in names) {
+      final docRef = _pantryRef(familyId).doc();
+      final item = PantryItem(id: docRef.id, name: name, addedAt: DateTime.now());
+      batch.set(docRef, item.toFirestore());
       items.add(item);
     }
+    await batch.commit();
 
     return items;
   }
@@ -110,6 +113,11 @@ class PantryRepository {
   /// Remove an item
   Future<void> removeItem(String familyId, String itemId) async {
     await _pantryRef(familyId).doc(itemId).delete();
+  }
+
+  /// Remet un element supprime (annulation)
+  Future<void> restoreItem(String familyId, PantryItem item) async {
+    await _pantryRef(familyId).doc(item.id).set(item.toFirestore());
   }
 
   /// Clear all items (except staples optionally)

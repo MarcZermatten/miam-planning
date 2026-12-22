@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/quantity_utils.dart';
 import '../../../auth/data/auth_repository.dart';
 import '../../../dishes/domain/dish.dart';
 import '../../../family/data/family_repository.dart';
@@ -127,9 +128,11 @@ class _AddRecipeScreenState extends ConsumerState<AddRecipeScreen>
         context.pop();
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Erreur: $e')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur: $e')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -405,6 +408,8 @@ class _AddRecipeScreenState extends ConsumerState<AddRecipeScreen>
         }
         return;
       }
+
+      if (!mounted) return;
 
       // Remplir le formulaire avec les donnees importees
       setState(() {
@@ -908,7 +913,7 @@ class _IngredientDialogState extends State<_IngredientDialog> {
 
             final ingredient = Ingredient(
               name: _nameController.text.trim(),
-              amount: double.tryParse(_amountController.text),
+              amount: QuantityUtils.parseNumber(_amountController.text),
               unit: _unitController.text.trim().isEmpty
                   ? null
                   : _unitController.text.trim(),

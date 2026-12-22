@@ -27,21 +27,21 @@ class WineBottle {
 
   /// Returns true if wine should be consumed soon (within 30 days)
   bool get shouldConsumeSoon {
-    if (consumeBefore == null) return false;
-    final daysLeft = consumeBefore!.difference(DateTime.now()).inDays;
-    return daysLeft <= 30 && daysLeft >= 0;
+    final daysLeft = daysUntilConsumeBefore;
+    return daysLeft != null && daysLeft <= 30 && daysLeft >= 0;
   }
 
   /// Returns true if wine is past its consume before date
-  bool get isExpired {
-    if (consumeBefore == null) return false;
-    return consumeBefore!.isBefore(DateTime.now());
-  }
+  bool get isExpired => (daysUntilConsumeBefore ?? 0) < 0;
 
   /// Days until consume before date (negative if expired)
   int? get daysUntilConsumeBefore {
-    if (consumeBefore == null) return null;
-    return consumeBefore!.difference(DateTime.now()).inDays;
+    final limit = consumeBefore;
+    if (limit == null) return null;
+    final now = DateTime.now();
+    return DateTime.utc(limit.year, limit.month, limit.day)
+        .difference(DateTime.utc(now.year, now.month, now.day))
+        .inDays;
   }
 
   String get typeLabel {

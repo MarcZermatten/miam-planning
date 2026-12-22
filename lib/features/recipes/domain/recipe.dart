@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../core/utils/quantity_utils.dart';
 import '../../dishes/domain/dish.dart';
 
 /// Ingredient model
@@ -36,7 +37,7 @@ class Ingredient {
   String get displayText {
     final buffer = StringBuffer();
     if (amount != null) {
-      buffer.write(amount! % 1 == 0 ? amount!.toInt() : amount);
+      buffer.write(QuantityUtils.formatQuantity(amount, null));
       buffer.write(' ');
     }
     if (unit != null && unit!.isNotEmpty) {
@@ -63,6 +64,12 @@ class RecipeRating {
     required this.isKid,
     required this.ratedAt,
   });
+
+  /// Meme auteur ? Les enfants n'ont pas de compte (identifiant vide) :
+  /// on les distingue par leur prenom.
+  bool isSameAuthor(RecipeRating other) =>
+      odauyX6H2Z == other.odauyX6H2Z &&
+      (odauyX6H2Z.isNotEmpty || memberName == other.memberName);
 
   factory RecipeRating.fromMap(Map<String, dynamic> map) {
     return RecipeRating(
@@ -262,14 +269,16 @@ class Recipe {
     MealType? mealType,
     int? timesCooked,
     DateTime? lastCookedAt,
+    bool clearDescription = false,
+    bool clearImageUrl = false,
   }) {
     return Recipe(
       id: id,
       dishId: dishId ?? this.dishId,
       title: title ?? this.title,
       variantName: variantName ?? this.variantName,
-      description: description ?? this.description,
-      imageUrl: imageUrl ?? this.imageUrl,
+      description: clearDescription ? null : description ?? this.description,
+      imageUrl: clearImageUrl ? null : imageUrl ?? this.imageUrl,
       sourceUrl: sourceUrl ?? this.sourceUrl,
       sourceName: sourceName ?? this.sourceName,
       prepTime: prepTime ?? this.prepTime,

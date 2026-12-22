@@ -839,7 +839,7 @@ class _FamilySettingsScreenState extends ConsumerState<FamilySettingsScreen> {
     if (enabled) {
       await ref.read(mealReminderServiceProvider).scheduleReminders();
     } else {
-      await ref.read(notificationServiceProvider).cancelAllNotifications();
+      await ref.read(mealReminderServiceProvider).cancelReminders();
     }
   }
 
@@ -1065,7 +1065,7 @@ class _FamilySettingsScreenState extends ConsumerState<FamilySettingsScreen> {
     final myMember = members.where((m) => m.odauyX6H2Z == currentUser.uid).firstOrNull;
     if (myMember == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Erreur: membre non trouve')),
+        const SnackBar(content: Text('Erreur: membre non trouvé')),
       );
       return;
     }
@@ -1083,7 +1083,7 @@ class _FamilySettingsScreenState extends ConsumerState<FamilySettingsScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Vous avez quitte la famille')),
+          const SnackBar(content: Text('Vous avez quitté la famille')),
         );
         // Go to family setup to join/create another family
         context.go(AppRoutes.familySetup);

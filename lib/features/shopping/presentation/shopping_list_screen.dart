@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/ingredient_matcher.dart';
+import '../../../core/utils/quantity_utils.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../family/data/family_repository.dart';
 import '../data/shopping_repository.dart';
@@ -17,8 +19,7 @@ class ShoppingListScreen extends ConsumerStatefulWidget {
 class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
   final _addController = TextEditingController();
   final _addFocusNode = FocusNode();
-  List<String> _suggestions = [];
-  bool _showSuggestions = false;
+  String _query = '';
   bool _groupByCategory = true;
 
   @override
@@ -31,6 +32,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
   @override
   Widget build(BuildContext context) {
     final shoppingItems = ref.watch(shoppingItemsProvider);
+    final suggestions = _suggestionsFor(ref.watch(shoppingHistoryProvider).value ?? []);
 
     return Scaffold(
       appBar: AppBar(
@@ -71,7 +73,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
           // Quick add bar
           _buildAddBar(),
           // Suggestions
-          if (_showSuggestions && _suggestions.isNotEmpty) _buildSuggestions(),
+          if (suggestions.isNotEmpty) _buildSuggestions(suggestions),
           // List
           Expanded(
             child: shoppingItems.when(
@@ -123,7 +125,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               ),
               textCapitalization: TextCapitalization.sentences,
-              onChanged: _onSearchChanged,
+              onChanged: (value) => setState(() => _query = value),
               onSubmitted: (_) => _addItem(),
             ),
           ),
@@ -142,7 +144,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
     );
   }
 
-  Widget _buildSuggestions() {
+  Widget _buildSuggestions(List<String> suggestions) {
     return Container(
       constraints: const BoxConstraints(maxHeight: 150),
       margin: const EdgeInsets.symmetric(horizontal: 12),
@@ -158,9 +160,9 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
       ),
       child: ListView.builder(
         shrinkWrap: true,
-        itemCount: _suggestions.length,
+        itemCount: suggestions.length,
         itemBuilder: (context, index) {
-          final suggestion = _suggestions[index];
+          final suggestion = suggestions[index];
           return ListTile(
             dense: true,
             leading: Text(ShoppingItem.detectCategory(suggestion).icon),
@@ -239,7 +241,8 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
         final categoryItems = grouped[category]!
           ..sort((a, b) {
             if (a.isChecked != b.isChecked) return a.isChecked ? 1 : -1;
-            return a.name.compareTo(b.name);
+            return IngredientMatcher.normalize(a.name)
+                .compareTo(IngredientMatcher.normalize(b.name));
           });
 
         // Check if all items in category are checked
@@ -418,23 +421,19 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
     );
   }
 
-  void _onSearchChanged(String query) async {
-    if (query.isEmpty) {
-      setState(() {
-        _showSuggestions = false;
-        _suggestions = [];
-      });
-      return;
-    }
-
-    final familyId = ref.read(currentFamilyIdProvider);
-    if (familyId == null) return;
-
-    final suggestions = await ref.read(shoppingRepositoryProvider).getSuggestions(familyId, query);
-    setState(() {
-      _suggestions = suggestions;
-      _showSuggestions = suggestions.isNotEmpty;
-    });
+  /// Articles deja achetes qui correspondent a la saisie, ceux qui
+  /// commencent par elle en premier
+  List<String> _suggestionsFor(List<String> history) {
+    final query = IngredientMatcher.normalize(_query);
+    if (query.isEmpty) return const [];
+    final matches = history
+        .where((name) => IngredientMatcher.normalize(name).contains(query))
+        .toList();
+    bool starts(String name) => IngredientMatcher.normalize(name).startsWith(query);
+    return [
+      ...matches.where(starts),
+      ...matches.where((name) => !starts(name)),
+    ].take(10).toList();
   }
 
   void _addItem() {
@@ -452,10 +451,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
     );
 
     _addController.clear();
-    setState(() {
-      _showSuggestions = false;
-      _suggestions = [];
-    });
+    setState(() => _query = '');
     _addFocusNode.requestFocus();
   }
 
@@ -540,15 +536,17 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
   void _editItem(ShoppingItem item) {
     final nameController = TextEditingController(text: item.name);
     final quantityController = TextEditingController(
-      text: item.quantity?.toString() ?? '',
+      text: QuantityUtils.formatQuantity(item.quantity, null),
     );
     final unitController = TextEditingController(text: item.unit ?? '');
+    var category = item.category;
 
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Modifier'),
-        content: Column(
+        content: SingleChildScrollView(
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
@@ -575,7 +573,19 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                 ),
               ],
             ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<ShoppingCategory>(
+              initialValue: category,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Rayon'),
+              items: [
+                for (final c in ShoppingCategory.values)
+                  DropdownMenuItem(value: c, child: Text('${c.icon} ${c.label}')),
+              ],
+              onChanged: (value) => category = value ?? category,
+            ),
           ],
+        ),
         ),
         actions: [
           TextButton(
@@ -584,17 +594,25 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
           ),
           TextButton(
             onPressed: () {
+              final name = nameController.text.trim();
+              if (name.isEmpty) return;
               final familyId = ref.read(currentFamilyIdProvider);
               if (familyId == null) {
                 Navigator.pop(context);
                 return;
               }
 
-              ref.read(shoppingRepositoryProvider).updateQuantity(
-                familyId,
-                item.id,
-                double.tryParse(quantityController.text),
-                unitController.text.isEmpty ? null : unitController.text,
+              final unit = unitController.text.trim();
+              ref.read(shoppingRepositoryProvider).updateItem(
+                familyId: familyId,
+                itemId: item.id,
+                name: name,
+                // Nouveau nom sans rayon choisi a la main : on redetecte
+                category: category == item.category && name != item.name
+                    ? ShoppingItem.detectCategory(name)
+                    : category,
+                quantity: QuantityUtils.parseNumber(quantityController.text),
+                unit: unit.isEmpty ? null : unit,
               );
 
               Navigator.pop(context);

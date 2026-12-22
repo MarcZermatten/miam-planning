@@ -117,7 +117,7 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                 selected: filter.isQuick == true,
                 onSelected: (selected) {
                   ref.read(recipeFilterProvider.notifier).state =
-                      filter.copyWith(isQuick: selected ? true : null);
+                      filter.copyWith(isQuick: selected);
                 },
               ),
               FilterChip(
@@ -125,9 +125,17 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                 selected: filter.isKidApproved == true,
                 onSelected: (selected) {
                   ref.read(recipeFilterProvider.notifier).state =
-                      filter.copyWith(isKidApproved: selected ? true : null);
+                      filter.copyWith(isKidApproved: selected);
                 },
               ),
+              if (ref.watch(familyAllergiesProvider).isNotEmpty)
+                FilterChip(
+                  label: const Text('Sans allergènes de la famille'),
+                  selected: ref.watch(autoFilterAllergiesProvider),
+                  onSelected: (selected) {
+                    ref.read(autoFilterAllergiesProvider.notifier).state = selected;
+                  },
+                ),
               if (pickyAvoid.isNotEmpty)
                 FilterChip(
                   avatar: const Icon(Icons.child_care, size: 18),
@@ -180,6 +188,39 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
   }
 
   Widget _buildEmptyState() {
+    final all = ref.watch(familyRecipesProvider);
+    if (all.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    // Des recettes existent mais les filtres les cachent toutes
+    if (all.value?.isNotEmpty ?? false) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.filter_alt_off, size: 64, color: context.colorTextHint),
+            const SizedBox(height: 16),
+            Text(
+              'Aucune recette avec ces filtres',
+              style: TextStyle(color: context.colorTextSecondary, fontSize: 16),
+            ),
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: () {
+                _searchController.clear();
+                ref.read(recipeFilterProvider.notifier).state = const RecipeFilter();
+                ref.read(filterPickyEaterProvider.notifier).state = false;
+                // Les allergies restent filtrees : a lever expres
+                setState(() => _showFilters = true);
+              },
+              icon: const Icon(Icons.clear),
+              label: const Text('Effacer les filtres'),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,

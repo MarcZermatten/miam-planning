@@ -54,17 +54,11 @@ class ShoppingRepository {
   /// Watch item history for autocomplete suggestions
   Stream<List<String>> watchItemHistory(String familyId) {
     return _historyCollection(familyId)
-        .limit(100)
+        .orderBy('useCount', descending: true)
+        .limit(200)
         .snapshots()
         .map((snapshot) {
-          final docs = snapshot.docs.toList();
-          // Sort by useCount client-side
-          docs.sort((a, b) {
-            final countA = (a.data()['useCount'] as num?) ?? 0;
-            final countB = (b.data()['useCount'] as num?) ?? 0;
-            return countB.compareTo(countA);
-          });
-          return docs.map((doc) => doc['name'] as String).toList();
+          return snapshot.docs.map((doc) => doc['name'] as String).toList();
         });
   }
 
@@ -129,7 +123,8 @@ class ShoppingRepository {
 
   /// Update item history for suggestions
   Future<void> _updateHistory(String familyId, String name, ShoppingCategory category) async {
-    final normalizedName = name.toLowerCase().trim();
+    // Un "/" dans un identifiant Firestore serait lu comme un sous-dossier
+    final normalizedName = name.toLowerCase().trim().replaceAll('/', '-');
     final historyRef = _historyCollection(familyId).doc(normalizedName);
 
     await historyRef.set({
@@ -147,9 +142,18 @@ class ShoppingRepository {
     });
   }
 
-  /// Update item quantity
-  Future<void> updateQuantity(String familyId, String itemId, double? quantity, String? unit) async {
+  /// Update an item's name, category and quantity
+  Future<void> updateItem({
+    required String familyId,
+    required String itemId,
+    required String name,
+    required ShoppingCategory category,
+    required double? quantity,
+    required String? unit,
+  }) async {
     await _shoppingCollection(familyId).doc(itemId).update({
+      'name': name,
+      'category': category.name,
       'quantity': quantity,
       'unit': unit,
     });
@@ -182,33 +186,5 @@ class ShoppingRepository {
       batch.delete(doc.reference);
     }
     await batch.commit();
-  }
-
-  /// Get suggestions based on query and history
-  Future<List<String>> getSuggestions(String familyId, String query) async {
-    final snapshot = await _historyCollection(familyId)
-        .limit(100)
-        .get();
-
-    // Sort by useCount client-side
-    final docs = snapshot.docs.toList();
-    docs.sort((a, b) {
-      final countA = (a.data()['useCount'] as num?) ?? 0;
-      final countB = (b.data()['useCount'] as num?) ?? 0;
-      return countB.compareTo(countA);
-    });
-
-    if (query.isEmpty) {
-      // Return top used items
-      return docs.take(10).map((doc) => doc['name'] as String).toList();
-    }
-
-    // Search in history
-    final normalizedQuery = query.toLowerCase();
-    return docs
-        .where((doc) => (doc['name'] as String).toLowerCase().contains(normalizedQuery))
-        .take(10)
-        .map((doc) => doc['name'] as String)
-        .toList();
   }
 }

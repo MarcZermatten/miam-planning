@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/ingredient_matcher.dart';
 import '../../../core/utils/quantity_utils.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../family/data/family_repository.dart';
@@ -12,7 +13,9 @@ import '../../shopping/data/shopping_repository.dart';
 import '../../wine/data/wine_repository.dart';
 import '../../wine/domain/wine_bottle.dart';
 import '../data/pantry_repository.dart';
+import '../data/stock_sort_provider.dart';
 import '../domain/pantry_item.dart';
+import '../domain/stock_sort.dart';
 
 class PantryScreen extends ConsumerStatefulWidget {
   const PantryScreen({super.key});
@@ -27,11 +30,20 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
   MealType? _freezerMealTypeFilter;
   final _frigoSearchController = TextEditingController();
   String _frigoSearch = '';
+  int _tabIndex = 0;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 3, vsync: this)
+      ..addListener(_onTabChanged);
+  }
+
+  /// Le bouton de tri et le menu dependent de l'onglet affiche
+  void _onTabChanged() {
+    if (_tabController.index != _tabIndex) {
+      setState(() => _tabIndex = _tabController.index);
+    }
   }
 
   @override
@@ -64,7 +76,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
             ),
             Tab(
               icon: const Icon(Icons.ac_unit),
-              text: 'Congelo${frozenCount > 0 ? ' ($frozenCount)' : ''}',
+              text: 'Congélo${frozenCount > 0 ? ' ($frozenCount)' : ''}',
             ),
             Tab(
               icon: const Icon(Icons.wine_bar),
@@ -77,27 +89,22 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
           ],
         ),
         actions: [
-          PopupMenuButton<String>(
-            onSelected: _handleMenuAction,
-            itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: 'add_quick',
-                child: ListTile(
-                  leading: Icon(Icons.flash_on),
-                  title: Text('Ajout rapide'),
-                  contentPadding: EdgeInsets.zero,
+          _buildSortButton(),
+          if (_tabIndex == 0)
+            PopupMenuButton<String>(
+              onSelected: (_) => _confirmClear(),
+              itemBuilder: (context) => [
+                const PopupMenuItem(
+                  value: 'clear',
+                  child: ListTile(
+                    leading: Icon(Icons.delete_sweep, color: AppColors.error),
+                    title: Text('Vider le frigo',
+                        style: TextStyle(color: AppColors.error)),
+                    contentPadding: EdgeInsets.zero,
+                  ),
                 ),
-              ),
-              const PopupMenuItem(
-                value: 'clear',
-                child: ListTile(
-                  leading: Icon(Icons.delete_sweep, color: AppColors.error),
-                  title: Text('Vider', style: TextStyle(color: AppColors.error)),
-                  contentPadding: EdgeInsets.zero,
-                ),
-              ),
-            ],
-          ),
+              ],
+            ),
         ],
       ),
       body: TabBarView(
@@ -145,6 +152,38 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
     );
   }
 
+  Widget _buildSortButton() {
+    return switch (_tabIndex) {
+      0 => _sortMenu(PantrySort.values, ref.watch(pantrySortProvider),
+          (s) => s.label, ref.read(pantrySortProvider.notifier).select),
+      1 => _sortMenu(FreezerSort.values, ref.watch(freezerSortProvider),
+          (s) => s.label, ref.read(freezerSortProvider.notifier).select),
+      _ => _sortMenu(WineSort.values, ref.watch(wineSortProvider),
+          (s) => s.label, ref.read(wineSortProvider.notifier).select),
+    };
+  }
+
+  Widget _sortMenu<T>(
+    List<T> values,
+    T selected,
+    String Function(T) labelOf,
+    ValueChanged<T> onSelected,
+  ) {
+    return PopupMenuButton<T>(
+      icon: const Icon(Icons.sort),
+      tooltip: 'Trier',
+      onSelected: onSelected,
+      itemBuilder: (context) => [
+        for (final value in values)
+          CheckedPopupMenuItem<T>(
+            value: value,
+            checked: value == selected,
+            child: Text(labelOf(value)),
+          ),
+      ],
+    );
+  }
+
   Widget _buildEmptyState() {
     return Center(
       child: Column(
@@ -165,7 +204,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
           ),
           const SizedBox(height: 8),
           Text(
-            'Ajoutez les ingredients que vous avez',
+            'Ajoutez les ingrédients que vous avez',
             style: TextStyle(color: context.colorTextHint),
           ),
           const SizedBox(height: 24),
@@ -180,26 +219,39 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
   }
 
   Widget _buildIngredientsList(List<PantryItem> items) {
-    final query = _frigoSearch.toLowerCase().trim();
-    final filtered = query.isEmpty
-        ? items
-        : items.where((i) => i.normalizedName.contains(query)).toList();
+    final query = IngredientMatcher.normalize(_frigoSearch);
+    final sort = ref.watch(pantrySortProvider);
+    final filtered = sortPantry(
+      items.where((i) => IngredientMatcher.normalize(i.name).contains(query)),
+      sort,
+    );
 
-    // Grouper par staples vs non-staples
-    final staples = filtered.where((i) => i.isStaple).toList()
-      ..sort(_compareByExpiryThenName);
-    final regular = filtered.where((i) => !i.isStaple).toList();
-
-    // Grouper les ingredients par categorie
-    final byCategory = <PantryCategory, List<PantryItem>>{};
-    for (final item in regular) {
-      final category = item.categoryEnum ?? PantryCategory.other;
-      byCategory.putIfAbsent(category, () => []).add(item);
-    }
-    final categories = byCategory.keys.toList()
-      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
-    for (final list in byCategory.values) {
-      list.sort(_compareByExpiryThenName);
+    // Titres de section seulement pour le tri par categorie
+    final rows = <Widget>[];
+    if (sort == PantrySort.category) {
+      final regular = filtered.where((i) => !i.isStaple).toList();
+      final staples = filtered.where((i) => i.isStaple).toList();
+      PantryCategory? current;
+      for (final item in regular) {
+        final category = item.categoryEnum ?? PantryCategory.other;
+        if (category != current) {
+          current = category;
+          rows.add(_buildSectionHeader(
+            '${category.icon} ${category.label}',
+            regular
+                .where((i) =>
+                    (i.categoryEnum ?? PantryCategory.other) == category)
+                .length,
+          ));
+        }
+        rows.add(_buildItemCard(item));
+      }
+      if (staples.isNotEmpty) {
+        rows.add(_buildSectionHeader('⭐ Ingrédients de base', staples.length));
+        rows.addAll(staples.map(_buildItemCard));
+      }
+    } else {
+      rows.addAll(filtered.map(_buildItemCard));
     }
 
     final expiringCount =
@@ -285,35 +337,11 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
                 )
               : ListView(
                   padding: const EdgeInsets.only(top: 8, bottom: 80),
-                  children: [
-                    for (final category in categories) ...[
-                      _buildSectionHeader(
-                        '${category.icon} ${category.label}',
-                        byCategory[category]!.length,
-                      ),
-                      ...byCategory[category]!.map(_buildItemCard),
-                    ],
-                    if (staples.isNotEmpty) ...[
-                      _buildSectionHeader('⭐ Ingrédients de base', staples.length),
-                      ...staples.map(_buildItemCard),
-                    ],
-                  ],
+                  children: rows,
                 ),
         ),
       ],
     );
-  }
-
-  int _compareByExpiryThenName(PantryItem a, PantryItem b) {
-    if (a.expiresAt != null && b.expiresAt != null) {
-      final cmp = a.expiresAt!.compareTo(b.expiresAt!);
-      if (cmp != 0) return cmp;
-    } else if (a.expiresAt != null) {
-      return -1;
-    } else if (b.expiresAt != null) {
-      return 1;
-    }
-    return a.normalizedName.compareTo(b.normalizedName);
   }
 
   Widget _buildSectionHeader(String title, int count) {
@@ -690,9 +718,11 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
 
   Widget _buildFreezerList(List<Dish> dishes) {
     // Filter by MealType if selected
-    final filteredDishes = _freezerMealTypeFilter == null
-        ? dishes
-        : dishes.where((d) => d.mealType == _freezerMealTypeFilter).toList();
+    final filteredDishes = sortFreezer(
+      dishes.where((d) =>
+          _freezerMealTypeFilter == null || d.mealType == _freezerMealTypeFilter),
+      ref.watch(freezerSortProvider),
+    );
 
     return Column(
       children: [
@@ -863,7 +893,11 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
                 // Days in freezer
                 if (daysInFreezer != null)
                   Text(
-                    'Congelé il y a $daysInFreezer jours',
+                    switch (daysInFreezer) {
+                      0 => 'Congelé aujourd\'hui',
+                      1 => 'Congelé hier',
+                      _ => 'Congelé il y a $daysInFreezer jours',
+                    },
                     style: TextStyle(
                       fontSize: 12,
                       color: context.colorTextHint,
@@ -902,16 +936,16 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (context) => DraggableScrollableSheet(
+      builder: (sheetContext) => DraggableScrollableSheet(
         initialChildSize: 0.7,
         minChildSize: 0.5,
         maxChildSize: 0.95,
         expand: false,
-        builder: (context, scrollController) {
+        builder: (_, scrollController) {
           return _AddFreezerSheet(
             scrollController: scrollController,
             onAddManual: (name, categories, mealType, portions) async {
-              Navigator.pop(context);
+              Navigator.pop(sheetContext);
               final familyId = ref.read(currentFamilyIdProvider);
               if (familyId == null) return;
 
@@ -937,31 +971,22 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
               }
             },
             onAddFromRecipe: (recipe, portions) async {
-              Navigator.pop(context);
+              Navigator.pop(sheetContext);
               final familyId = ref.read(currentFamilyIdProvider);
               if (familyId == null) return;
 
               final userId = ref.read(currentUserProvider)?.uid ?? '';
 
-              // Check if dish already exists for this recipe
-              if (recipe.dishId != null) {
-                // Add portions to existing dish
-                await ref.read(dishRepositoryProvider).addToFreezer(
-                      familyId: familyId,
-                      dishId: recipe.dishId!,
-                      portions: portions,
-                    );
-              } else {
-                // Create new dish from recipe
-                await ref.read(dishRepositoryProvider).createDish(
-                      familyId: familyId,
-                      name: recipe.title,
-                      createdBy: userId,
-                      categories: [DishCategory.complete],
-                      isFrozen: true,
-                      frozenPortions: portions,
-                    );
-              }
+              await ref.read(dishRepositoryProvider).freezeRecipe(
+                    familyId: familyId,
+                    recipeId: recipe.id,
+                    dishId: recipe.dishId,
+                    title: recipe.title,
+                    mealType: recipe.mealType,
+                    imageUrl: recipe.imageUrl,
+                    createdBy: userId,
+                    portions: portions,
+                  );
 
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -1014,43 +1039,19 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
 
   // ===== WINE TAB =====
 
-  String _sortBy = 'addedAt';
   String? _filterType;
   String _searchQuery = '';
 
   Widget _buildWineList(List<WineBottle> wines) {
-    // Filter wines
-    var filteredWines = wines.where((wine) {
-      if (_filterType != null && wine.type.name != _filterType) return false;
-      if (_searchQuery.isNotEmpty) {
-        final query = _searchQuery.toLowerCase();
-        return wine.name.toLowerCase().contains(query) ||
-            (wine.grape?.toLowerCase().contains(query) ?? false);
-      }
-      return true;
-    }).toList();
-
-    // Sort wines
-    filteredWines.sort((a, b) {
-      switch (_sortBy) {
-        case 'name':
-          return a.name.compareTo(b.name);
-        case 'year':
-          return (b.year ?? 0).compareTo(a.year ?? 0);
-        case 'type':
-          return a.type.index.compareTo(b.type.index);
-        case 'consumeBefore':
-          // Wines with consumeBefore first, sorted by date (soonest first)
-          if (a.consumeBefore == null && b.consumeBefore == null) return 0;
-          if (a.consumeBefore == null) return 1;
-          if (b.consumeBefore == null) return -1;
-          return a.consumeBefore!.compareTo(b.consumeBefore!);
-        case 'rating':
-          return (b.rating ?? 0).compareTo(a.rating ?? 0);
-        default:
-          return b.addedAt.compareTo(a.addedAt);
-      }
-    });
+    final query = IngredientMatcher.normalize(_searchQuery);
+    final filteredWines = sortWines(
+      wines.where((wine) {
+        if (_filterType != null && wine.type.name != _filterType) return false;
+        return IngredientMatcher.normalize('${wine.name} ${wine.grape ?? ''}')
+            .contains(query);
+      }),
+      ref.watch(wineSortProvider),
+    );
 
     return Column(
       children: [
@@ -1071,113 +1072,35 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
                 onChanged: (value) => setState(() => _searchQuery = value),
               ),
               const SizedBox(height: 8),
-              Row(
-                children: [
-                  // Type filter chips
-                  Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          FilterChip(
-                            label: const Text('Tous'),
-                            selected: _filterType == null,
-                            onSelected: (_) => setState(() => _filterType = null),
-                          ),
-                          const SizedBox(width: 8),
-                          FilterChip(
-                            label: const Text('Rouge'),
-                            selected: _filterType == 'red',
-                            selectedColor: Colors.red.shade100,
-                            onSelected: (_) => setState(() => _filterType = _filterType == 'red' ? null : 'red'),
-                          ),
-                          const SizedBox(width: 8),
-                          FilterChip(
-                            label: const Text('Blanc'),
-                            selected: _filterType == 'white',
-                            selectedColor: Colors.amber.shade100,
-                            onSelected: (_) => setState(() => _filterType = _filterType == 'white' ? null : 'white'),
-                          ),
-                          const SizedBox(width: 8),
-                          FilterChip(
-                            label: const Text('Rosé'),
-                            selected: _filterType == 'rose',
-                            selectedColor: Colors.pink.shade100,
-                            onSelected: (_) => setState(() => _filterType = _filterType == 'rose' ? null : 'rose'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  // Sort dropdown
-                  PopupMenuButton<String>(
-                    icon: const Icon(Icons.sort),
-                    tooltip: 'Trier',
-                    onSelected: (value) => setState(() => _sortBy = value),
-                    itemBuilder: (context) => [
-                      PopupMenuItem(
-                        value: 'addedAt',
-                        child: Row(
-                          children: [
-                            Icon(_sortBy == 'addedAt' ? Icons.check : null, size: 18),
-                            const SizedBox(width: 8),
-                            const Text('Date d\'ajout'),
-                          ],
+              // Type filter chips
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final (type, label, color) in [
+                      (null, 'Tous', null),
+                      ('red', 'Rouge', Colors.red.shade100),
+                      ('white', 'Blanc', Colors.amber.shade100),
+                      ('rose', 'Rosé', Colors.pink.shade100),
+                    ])
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: FilterChip(
+                          label: Text(label),
+                          selected: _filterType == type,
+                          selectedColor: color,
+                          // Texte fonce lisible sur la couleur claire
+                          labelStyle: _filterType == type && color != null
+                              ? const TextStyle(color: AppColors.textPrimary)
+                              : null,
+                          checkmarkColor:
+                              color != null ? AppColors.textPrimary : null,
+                          onSelected: (_) => setState(() =>
+                              _filterType = _filterType == type ? null : type),
                         ),
                       ),
-                      PopupMenuItem(
-                        value: 'name',
-                        child: Row(
-                          children: [
-                            Icon(_sortBy == 'name' ? Icons.check : null, size: 18),
-                            const SizedBox(width: 8),
-                            const Text('Nom'),
-                          ],
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'year',
-                        child: Row(
-                          children: [
-                            Icon(_sortBy == 'year' ? Icons.check : null, size: 18),
-                            const SizedBox(width: 8),
-                            const Text('Année'),
-                          ],
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'type',
-                        child: Row(
-                          children: [
-                            Icon(_sortBy == 'type' ? Icons.check : null, size: 18),
-                            const SizedBox(width: 8),
-                            const Text('Type'),
-                          ],
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'consumeBefore',
-                        child: Row(
-                          children: [
-                            Icon(_sortBy == 'consumeBefore' ? Icons.check : null, size: 18),
-                            const SizedBox(width: 8),
-                            const Text('À consommer'),
-                          ],
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'rating',
-                        child: Row(
-                          children: [
-                            Icon(_sortBy == 'rating' ? Icons.check : null, size: 18),
-                            const SizedBox(width: 8),
-                            const Text('Note'),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),
@@ -1192,7 +1115,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
                   ),
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 80),
                   itemCount: filteredWines.length,
                   itemBuilder: (context, index) {
                     return _buildWineCard(filteredWines[index]);
@@ -1230,11 +1153,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
       confirmDismiss: (direction) async {
         if (direction == DismissDirection.startToEnd) {
           // Decrease quantity
-          await ref.read(wineRepositoryProvider).updateQuantity(
-            familyId,
-            wine.id,
-            wine.quantity - 1,
-          );
+          await _removeBottle(familyId, wine);
           return false;
         } else {
           // Delete confirmation
@@ -1262,7 +1181,10 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
       },
       child: Card(
         margin: const EdgeInsets.only(bottom: 8),
-        child: Padding(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _showWineDialog(wine),
+          child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1303,13 +1225,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
                   // Quantity controls
                   IconButton(
                     icon: const Icon(Icons.remove_circle_outline, size: 20),
-                    onPressed: () {
-                      ref.read(wineRepositoryProvider).updateQuantity(
-                        familyId,
-                        wine.id,
-                        wine.quantity - 1,
-                      );
-                    },
+                    onPressed: () => _removeBottle(familyId, wine),
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
                   ),
@@ -1387,18 +1303,51 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
             ],
           ),
         ),
+        ),
       ),
     );
   }
 
-  void _showAddWineDialog() {
-    final nameController = TextEditingController();
-    final grapeController = TextEditingController();
-    final yearController = TextEditingController();
-    WineType selectedType = WineType.red;
-    int quantity = 1;
-    DateTime? consumeBefore;
-    int? rating;
+  /// Retire une bouteille ; la derniere supprime la fiche (note, cepage...),
+  /// donc on demande confirmation
+  Future<void> _removeBottle(String familyId, WineBottle wine) async {
+    if (wine.quantity <= 1) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Dernière bouteille'),
+          content: Text('« ${wine.name} » sera retiré de la cave.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Annuler'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Retirer'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+    }
+    await ref
+        .read(wineRepositoryProvider)
+        .updateQuantity(familyId, wine.id, wine.quantity - 1);
+  }
+
+  void _showAddWineDialog() => _showWineDialog(null);
+
+  /// Ajout ([wine] null) ou modification d'une bouteille
+  void _showWineDialog(WineBottle? wine) {
+    final nameController = TextEditingController(text: wine?.name ?? '');
+    final grapeController = TextEditingController(text: wine?.grape ?? '');
+    final yearController =
+        TextEditingController(text: wine?.year?.toString() ?? '');
+    WineType selectedType = wine?.type ?? WineType.red;
+    int quantity = wine?.quantity ?? 1;
+    DateTime? consumeBefore = wine?.consumeBefore;
+    int? rating = wine?.rating;
 
     showModalBottomSheet(
       context: context,
@@ -1416,9 +1365,9 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Ajouter une bouteille',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                Text(
+                  wine == null ? 'Ajouter une bouteille' : 'Modifier la bouteille',
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 16),
                 TextField(
@@ -1428,7 +1377,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
                     border: OutlineInputBorder(),
                   ),
                   textCapitalization: TextCapitalization.sentences,
-                  autofocus: true,
+                  autofocus: wine == null,
                 ),
                 const SizedBox(height: 12),
                 // Wine type selector
@@ -1446,7 +1395,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
                     ),
                     ButtonSegment(
                       value: WineType.rose,
-                      label: Text('Rose'),
+                      label: Text('Rosé'),
                       icon: Icon(Icons.wine_bar),
                     ),
                   ],
@@ -1486,10 +1435,13 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
                 // Consume before date picker
                 InkWell(
                   onTap: () async {
+                    // Une date deja depassee doit rester ouvrable
+                    final now = DateTime.now();
+                    final current = consumeBefore;
                     final picked = await showDatePicker(
                       context: context,
-                      initialDate: consumeBefore ?? DateTime.now().add(const Duration(days: 365)),
-                      firstDate: DateTime.now(),
+                      initialDate: current ?? now.add(const Duration(days: 365)),
+                      firstDate: current != null && current.isBefore(now) ? current : now,
                       lastDate: DateTime.now().add(const Duration(days: 365 * 30)),
                       helpText: 'À consommer avant',
                     );
@@ -1522,7 +1474,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
                 // Rating selector
                 Row(
                   children: [
-                    const Text('Note: '),
+                    const Text('Note : '),
                     const SizedBox(width: 8),
                     ...List.generate(5, (index) {
                       final starIndex = index + 1;
@@ -1551,7 +1503,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Text('Quantite: '),
+                    const Text('Quantité : '),
                     IconButton(
                       icon: const Icon(Icons.remove_circle_outline),
                       onPressed: quantity > 1
@@ -1583,21 +1535,37 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
                     final familyId = ref.read(currentFamilyIdProvider);
                     if (familyId == null) return;
 
-                    await ref.read(wineRepositoryProvider).addWineBottle(
-                      familyId: familyId,
-                      name: nameController.text.trim(),
-                      type: selectedType,
-                      grape: grapeController.text.trim().isEmpty
-                          ? null
-                          : grapeController.text.trim(),
-                      year: int.tryParse(yearController.text),
-                      quantity: quantity,
-                      consumeBefore: consumeBefore,
-                      rating: rating,
-                    );
-                    if (context.mounted) Navigator.pop(context);
+                    Navigator.pop(context);
+                    final repository = ref.read(wineRepositoryProvider);
+                    final name = nameController.text.trim();
+                    final grape = grapeController.text.trim();
+                    final year = int.tryParse(yearController.text.trim());
+                    if (wine == null) {
+                      await repository.addWineBottle(
+                        familyId: familyId,
+                        name: name,
+                        type: selectedType,
+                        grape: grape.isEmpty ? null : grape,
+                        year: year,
+                        quantity: quantity,
+                        consumeBefore: consumeBefore,
+                        rating: rating,
+                      );
+                    } else {
+                      await repository.updateWineBottle(
+                        familyId: familyId,
+                        wineId: wine.id,
+                        name: name,
+                        type: selectedType,
+                        grape: grape.isEmpty ? null : grape,
+                        year: year,
+                        quantity: quantity,
+                        consumeBefore: consumeBefore,
+                        rating: rating,
+                      );
+                    }
                   },
-                  child: const Text('Ajouter'),
+                  child: Text(wine == null ? 'Ajouter' : 'Enregistrer'),
                 ),
                 const SizedBox(height: 16),
               ],
@@ -1606,17 +1574,6 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
         ),
       ),
     );
-  }
-
-  void _handleMenuAction(String action) {
-    switch (action) {
-      case 'add_quick':
-        _showQuickAddDialog();
-        break;
-      case 'clear':
-        _confirmClear();
-        break;
-    }
   }
 
   String _formatDate(DateTime date) {
@@ -1661,8 +1618,10 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
                   context: context,
                   initialDate:
                       expiresAt ?? now.add(const Duration(days: 3)),
-                  firstDate: now.subtract(const Duration(days: 30)),
-                  lastDate: now.add(const Duration(days: 365)),
+                  // Bornes larges : une date hors bornes fait planter le
+                  // calendrier (vieux produit, conserve a longue duree)
+                  firstDate: DateTime(now.year - 10),
+                  lastDate: DateTime(now.year + 15),
                 );
                 if (picked != null) onExpiryChanged(picked);
               },
@@ -1800,8 +1759,8 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Entrez plusieurs ingredients (un par ligne ou separes par des virgules)',
-              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              'Entrez plusieurs ingrédients (un par ligne ou séparés par des virgules)',
+              style: TextStyle(fontSize: 13),
             ),
             const SizedBox(height: 16),
             TextField(
@@ -1835,7 +1794,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('${items.length} ingredients ajoutes!'),
+                    content: Text('${items.length} ingrédient${items.length > 1 ? 's ajoutés' : ' ajouté'}'),
                     backgroundColor: AppColors.success,
                   ),
                 );
@@ -1955,15 +1914,28 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
     final familyId = ref.read(currentFamilyIdProvider);
     if (familyId == null) return;
 
-    await ref.read(pantryRepositoryProvider).removeItem(familyId, item.id);
+    final repository = ref.read(pantryRepositoryProvider);
+    // Annonce sans attendre le serveur, sinon rien ne s'affiche hors ligne
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('${item.name} supprimé'),
+        action: SnackBarAction(
+          label: 'Annuler',
+          onPressed: () => repository.restoreItem(familyId, item),
+        ),
+      ),
+    );
+    await repository.removeItem(familyId, item.id);
   }
 
   void _confirmClear() {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Vider le stock?'),
-        content: const Text('Les ingredients de base seront conserves.'),
+        title: const Text('Vider le frigo ?'),
+        content: const Text('Les ingrédients de base, le congélateur et la cave sont conservés.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -2150,7 +2122,7 @@ class _AddFreezerSheetState extends ConsumerState<_AddFreezerSheet> {
           controller: _nameController,
           decoration: InputDecoration(
             labelText: 'Nom du plat *',
-            hintText: 'Ex: Lasagnes, Soupe de legumes...',
+            hintText: 'Ex: Lasagnes, Soupe de légumes...',
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
             ),
@@ -2162,7 +2134,7 @@ class _AddFreezerSheetState extends ConsumerState<_AddFreezerSheet> {
 
         // Categories
         const Text(
-          'Categories',
+          'Catégories',
           style: TextStyle(
             fontWeight: FontWeight.w600,
             fontSize: 14,
@@ -2208,7 +2180,7 @@ class _AddFreezerSheetState extends ConsumerState<_AddFreezerSheet> {
           runSpacing: 8,
           children: [
             FilterChip(
-              label: const Text('Non defini'),
+              label: const Text('Non défini'),
               selected: _selectedMealType == null,
               onSelected: (_) => setState(() => _selectedMealType = null),
             ),
@@ -2389,7 +2361,7 @@ class _AddFreezerSheetState extends ConsumerState<_AddFreezerSheet> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surfaceVariant.withValues(alpha: 0.5),
+        color: context.colorSurfaceVariant,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(

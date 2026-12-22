@@ -308,7 +308,7 @@ class Dish {
     return copyWith(
       isFrozen: true,
       frozenPortions: frozenPortions + portions,
-      frozenAt: frozenAt ?? DateTime.now(),
+      frozenAt: hasFrozenPortions ? frozenAt ?? DateTime.now() : DateTime.now(),
     );
   }
 
@@ -316,10 +316,17 @@ class Dish {
   Dish useFrozenPortions(int portions) {
     final remaining = frozenPortions - portions;
     if (remaining <= 0) {
-      return copyWith(
-        isFrozen: false,
-        frozenPortions: 0,
-        frozenAt: null,
+      // Pas de copyWith : il garderait l'ancienne date de congelation
+      return Dish(
+        id: id,
+        name: name,
+        imageUrl: imageUrl,
+        categories: categories,
+        mealType: mealType,
+        recipeIds: recipeIds,
+        tags: tags,
+        createdAt: createdAt,
+        createdBy: createdBy,
       );
     }
     return copyWith(frozenPortions: remaining);

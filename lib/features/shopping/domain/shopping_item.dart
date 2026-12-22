@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../core/utils/ingredient_matcher.dart';
 
 /// Categories for shopping items - auto-detected based on item name
 enum ShoppingCategory {
@@ -163,77 +164,99 @@ class ShoppingItem {
     );
   }
 
-  /// Auto-detect category based on item name
-  static ShoppingCategory detectCategory(String itemName) {
-    final name = itemName.toLowerCase();
-
-    // Fruits & Legumes
-    if (_matchesAny(name, [
+  /// Mots reconnus par rayon (sans accents, au singulier)
+  static const _keywords = {
+    ShoppingCategory.fruitsLegumes: [
       'pomme', 'poire', 'banane', 'orange', 'citron', 'fraise', 'framboise',
       'tomate', 'salade', 'laitue', 'carotte', 'oignon', 'ail', 'poireau',
       'courgette', 'aubergine', 'poivron', 'concombre', 'celeri', 'brocoli',
-      'chou', 'epinard', 'haricot vert', 'petits pois', 'pomme de terre',
+      'chou', 'epinard', 'haricot vert', 'petit pois', 'pomme de terre',
       'patate', 'avocat', 'melon', 'pasteque', 'raisin', 'peche', 'abricot',
       'mangue', 'ananas', 'kiwi', 'fruit', 'legume', 'champignon', 'radis',
-    ])) return ShoppingCategory.fruitsLegumes;
-
-    // Viandes
-    if (_matchesAny(name, [
+    ],
+    ShoppingCategory.viandes: [
       'poulet', 'boeuf', 'porc', 'veau', 'agneau', 'canard', 'dinde',
-      'jambon', 'lard', 'bacon', 'saucisse', 'viande', 'steak', 'escalope',
-      'filet', 'cote', 'roti', 'hache', 'merguez', 'chipolata',
-    ])) return ShoppingCategory.viandes;
-
-    // Poissons
-    if (_matchesAny(name, [
+      'jambon', 'lard', 'lardon', 'bacon', 'saucisse', 'saucisson', 'viande',
+      'steak', 'escalope', 'merguez', 'chipolata',
+    ],
+    ShoppingCategory.poissons: [
       'saumon', 'thon', 'cabillaud', 'crevette', 'moule', 'huitre',
       'poisson', 'truite', 'sardine', 'maquereau', 'sole', 'bar', 'dorade',
       'crabe', 'homard', 'langoustine', 'fruit de mer',
-    ])) return ShoppingCategory.poissons;
-
-    // Produits frais
-    if (_matchesAny(name, [
+    ],
+    ShoppingCategory.produitsFrais: [
       'lait', 'fromage', 'yaourt', 'yogourt', 'beurre', 'creme', 'oeuf',
       'mozzarella', 'gruyere', 'emmental', 'parmesan', 'camembert', 'brie',
       'ricotta', 'mascarpone', 'cottage', 'feta', 'chevre',
-    ])) return ShoppingCategory.produitsFrais;
-
-    // Boulangerie
-    if (_matchesAny(name, [
+    ],
+    ShoppingCategory.boulangerie: [
       'pain', 'baguette', 'croissant', 'brioche', 'gateau', 'tarte',
       'patisserie', 'cookie', 'biscuit', 'muffin', 'cake',
-    ])) return ShoppingCategory.boulangerie;
-
-    // Surgeles
-    if (_matchesAny(name, [
-      'surgele', 'glace', 'congele', 'pizza surgelee', 'frites surgelees',
-    ])) return ShoppingCategory.surgeles;
-
-    // Boissons
-    if (_matchesAny(name, [
+    ],
+    ShoppingCategory.surgeles: [
+      'surgele', 'glace', 'congele', 'pizza surgelee', 'frite surgelee',
+    ],
+    ShoppingCategory.boissons: [
       'eau', 'jus', 'soda', 'coca', 'biere', 'vin', 'cafe', 'the',
       'sirop', 'limonade', 'sprite', 'fanta', 'orangina', 'boisson',
-    ])) return ShoppingCategory.boissons;
-
-    // Hygiene
-    if (_matchesAny(name, [
+    ],
+    ShoppingCategory.hygiene: [
       'savon', 'shampoing', 'dentifrice', 'brosse', 'papier toilette',
       'mouchoir', 'deodorant', 'rasoir', 'coton', 'serviette', 'lessive',
       'nettoyant', 'eponge', 'liquide vaisselle',
-    ])) return ShoppingCategory.hygiene;
-
-    // Epicerie (default alimentaire)
-    if (_matchesAny(name, [
+    ],
+    ShoppingCategory.epicerie: [
       'pate', 'riz', 'farine', 'sucre', 'sel', 'poivre', 'huile', 'vinaigre',
       'conserve', 'sauce', 'moutarde', 'ketchup', 'mayonnaise', 'epice',
       'cereale', 'muesli', 'confiture', 'miel', 'nutella', 'chocolat',
-      'biscuit', 'chips', 'olive', 'cornichon', 'bouillon', 'soupe',
-    ])) return ShoppingCategory.epicerie;
+      'chips', 'olive', 'cornichon', 'bouillon', 'soupe',
+    ],
+  };
 
-    return ShoppingCategory.autre;
+  /// Mots de decoupe, retenus seulement si rien d'autre ne correspond
+  /// ("filet de saumon" est un poisson)
+  static const _meatCuts = ['filet', 'cote', 'roti', 'hache'];
+
+  static final _patterns = {
+    for (final entry in _keywords.entries)
+      entry.key: entry.value.map(_wordPattern).toList(),
+  };
+
+  static final _meatCutPatterns = _meatCuts.map(_wordPattern).toList();
+
+  /// Mot entier, singulier ou pluriel : "eau" ne matche pas "gateau"
+  static RegExp _wordPattern(String keyword) {
+    final words = keyword.split(' ').map((w) => '$w(?:e?s|x|e)?');
+    return RegExp('\\b${words.join(r'\s+')}\\b');
   }
 
-  static bool _matchesAny(String text, List<String> patterns) {
-    return patterns.any((p) => text.contains(p));
+  /// Auto-detect category based on item name.
+  /// Le mot le plus a gauche gagne ("jus d'orange" est une boisson), puis
+  /// l'expression la plus longue ("fruits de mer" avant "fruits").
+  static ShoppingCategory detectCategory(String itemName) {
+    final name = IngredientMatcher.normalize(itemName);
+
+    ShoppingCategory? best;
+    var bestStart = name.length;
+    var bestLength = 0;
+    _patterns.forEach((category, patterns) {
+      for (final pattern in patterns) {
+        final match = pattern.firstMatch(name);
+        if (match == null) continue;
+        final length = match.end - match.start;
+        if (match.start < bestStart ||
+            (match.start == bestStart && length > bestLength)) {
+          best = category;
+          bestStart = match.start;
+          bestLength = length;
+        }
+      }
+    });
+    if (best != null) return best!;
+
+    if (_meatCutPatterns.any((p) => p.hasMatch(name))) {
+      return ShoppingCategory.viandes;
+    }
+    return ShoppingCategory.autre;
   }
 }

@@ -63,7 +63,7 @@ class WeeklyPlannerScreen extends ConsumerWidget {
                   padding: const EdgeInsets.all(8),
                   itemCount: 7,
                   itemBuilder: (context, index) {
-                    final day = weekStart.add(Duration(days: index));
+                    final day = MealPlan.addDays(weekStart, index);
                     return _buildDayCard(
                       context,
                       ref,
@@ -83,7 +83,7 @@ class WeeklyPlannerScreen extends ConsumerWidget {
   }
 
   Widget _buildWeekSelector(BuildContext context, WidgetRef ref, DateTime weekStart) {
-    final weekEnd = weekStart.add(const Duration(days: 6));
+    final weekEnd = MealPlan.addDays(weekStart, 6);
     final isCurrentWeek = _isSameWeek(weekStart, DateTime.now());
 
     return Container(
@@ -304,7 +304,7 @@ class WeeklyPlannerScreen extends ConsumerWidget {
         subtitle: Text(
           hasAssignment
               ? _formatMealDisplay(assignment)
-              : 'Tap pour ajouter',
+              : 'Toucher pour ajouter',
           style: TextStyle(
             fontSize: 14,
             fontWeight: hasAssignment ? FontWeight.w600 : FontWeight.normal,
@@ -352,6 +352,8 @@ class WeeklyPlannerScreen extends ConsumerWidget {
             final dish = assignment.dishes.first;
             if (dish.recipeId != null) {
               context.push('/recipes/${dish.recipeId}');
+            } else {
+              _showRecipeSelector(context, ref, day, mealType, assignment);
             }
           } else if (hasAssignment) {
             // Multiple dishes - show selector to add more
@@ -557,7 +559,11 @@ class WeeklyPlannerScreen extends ConsumerWidget {
           familyId: familyId,
           date: day,
           mealType: mealType,
-          assignment: MealAssignment(dishes: dishes),
+          assignment: MealAssignment(
+            dishes: dishes,
+            accompaniment: currentAssignment?.accompaniment,
+            note: currentAssignment?.note,
+          ),
         );
   }
 
@@ -595,7 +601,11 @@ class WeeklyPlannerScreen extends ConsumerWidget {
           familyId: familyId,
           date: day,
           mealType: mealType,
-          assignment: MealAssignment(dishes: dishes),
+          assignment: MealAssignment(
+            dishes: dishes,
+            accompaniment: currentAssignment?.accompaniment,
+            note: currentAssignment?.note,
+          ),
         );
 
     // Decrement frozen portions
@@ -646,6 +656,7 @@ class WeeklyPlannerScreen extends ConsumerWidget {
           assignment: MealAssignment(
             dishes: dishes,
             accompaniment: currentAssignment?.accompaniment,
+            note: currentAssignment?.note,
           ),
         );
 
@@ -858,7 +869,8 @@ class WeeklyPlannerScreen extends ConsumerWidget {
       builder: (context) => AlertDialog(
         title: const Text('Copier la semaine'),
         content: const Text(
-          'Copier tous les repas de cette semaine vers la semaine suivante?',
+          'Copier les repas de cette semaine vers la semaine suivante ? '
+          'Les repas déjà prévus la semaine suivante sont conservés.',
         ),
         actions: [
           TextButton(
@@ -874,7 +886,7 @@ class WeeklyPlannerScreen extends ConsumerWidget {
               await ref.read(mealPlanRepositoryProvider).copyWeek(
                     familyId: familyId,
                     sourceWeekStart: weekStart,
-                    targetWeekStart: weekStart.add(const Duration(days: 7)),
+                    targetWeekStart: MealPlan.addDays(weekStart, 7),
                   );
 
               if (context.mounted) {
@@ -891,11 +903,20 @@ class WeeklyPlannerScreen extends ConsumerWidget {
   }
 
   void _confirmClearWeek(BuildContext context, WidgetRef ref, DateTime weekStart) {
+    final plan = ref.read(currentMealPlanProvider).value;
+    final hasFrozen = plan?.days.values.any((day) => day.meals.values.any(
+            (meal) => meal?.dishes.any((d) => d.fromFreezer) ?? false)) ??
+        false;
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Vider la semaine?'),
-        content: const Text('Supprimer tous les repas planifiés pour cette semaine?'),
+        title: const Text('Vider la semaine ?'),
+        content: Text(
+          'Supprimer tous les repas planifiés pour cette semaine ?'
+          '${hasFrozen ? '\n\nLes portions prises au congélateur ne seront pas '
+              'remises en stock. Pour les récupérer, supprimez ces repas un par un.' : ''}',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -1001,9 +1022,9 @@ class _RecipeSelectorSheetState extends ConsumerState<_RecipeSelectorSheet>
         // Title with tabs
         TabBar(
           controller: _tabController,
-          labelColor: AppColors.primaryDark,
-          unselectedLabelColor: AppColors.textSecondary,
-          indicatorColor: AppColors.primaryDark,
+          labelColor: context.colorPrimaryDark,
+          unselectedLabelColor: context.colorTextSecondary,
+          indicatorColor: context.colorPrimaryDark,
           labelPadding: const EdgeInsets.symmetric(horizontal: 8),
           tabs: [
             const Tab(
@@ -1088,7 +1109,7 @@ class _RecipeSelectorSheetState extends ConsumerState<_RecipeSelectorSheet>
       error: (e, _) => Center(child: Text('Erreur: $e')),
       data: (recipes) {
         var filtered = _searchQuery.isEmpty
-            ? recipes
+            ? List.of(recipes)
             : recipes.where((r) {
                 return r.title.toLowerCase().contains(_searchQuery.toLowerCase());
               }).toList();
@@ -1177,7 +1198,7 @@ class _RecipeSelectorSheetState extends ConsumerState<_RecipeSelectorSheet>
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Ajoutez des plats dans Frigo > Congélo',
+                    'Ajoutez des plats dans Stock > Congélo',
                     style: TextStyle(fontSize: 12, color: context.colorTextHint),
                   ),
                 ],

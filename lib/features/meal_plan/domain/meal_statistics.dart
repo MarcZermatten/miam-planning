@@ -8,6 +8,9 @@ class MealStatistics {
   /// Days since each dish was last cooked
   final Map<String, int> daysSinceLastCooked;
 
+  /// Nom de chaque plat par identifiant
+  final Map<String, String> dishNames;
+
   /// Accompaniment frequency this week
   final Map<String, int> accompanimentFrequency;
 
@@ -20,14 +23,16 @@ class MealStatistics {
   MealStatistics({
     this.topDishes = const [],
     this.daysSinceLastCooked = const {},
+    this.dishNames = const {},
     this.accompanimentFrequency = const {},
     this.mealsPlannedThisWeek = 0,
     this.totalMealsThisWeek = 14,
   });
 
   /// Completion rate as percentage
-  double get completionRate =>
-      totalMealsThisWeek > 0 ? mealsPlannedThisWeek / totalMealsThisWeek : 0;
+  double get completionRate => totalMealsThisWeek > 0
+      ? (mealsPlannedThisWeek / totalMealsThisWeek).clamp(0.0, 1.0)
+      : 0;
 
   /// Get top accompaniment if overused (>3 times this week)
   String? get overusedAccompaniment {
@@ -67,7 +72,7 @@ class MealStatisticsCalculator {
   static MealStatistics calculate({
     required List<MealPlan> mealPlans,
     required DateTime currentWeekStart,
-    required int enabledMealsCount,
+    required int totalMealsThisWeek,
   }) {
     final dishUsageMap = <String, DishUsage>{};
     final lastCookedMap = <String, DateTime>{};
@@ -75,7 +80,7 @@ class MealStatisticsCalculator {
     int mealsThisWeek = 0;
 
     final now = DateTime.now();
-    final weekEnd = currentWeekStart.add(const Duration(days: 7));
+    final weekEnd = MealPlan.addDays(currentWeekStart, 7);
 
     for (final plan in mealPlans) {
       for (final dayEntry in plan.days.entries) {
@@ -96,7 +101,7 @@ class MealStatisticsCalculator {
           if (assignment == null || assignment.isEmpty) continue;
 
           // Count meals for current week
-          if (date.isAfter(currentWeekStart.subtract(const Duration(days: 1))) &&
+          if (!date.isBefore(currentWeekStart) &&
               date.isBefore(weekEnd)) {
             mealsThisWeek++;
 
@@ -154,9 +159,12 @@ class MealStatisticsCalculator {
     return MealStatistics(
       topDishes: topDishes.take(5).toList(),
       daysSinceLastCooked: daysSince,
+      dishNames: {
+        for (final dish in dishUsageMap.values) dish.dishId: dish.dishName,
+      },
       accompanimentFrequency: accompanimentMap,
       mealsPlannedThisWeek: mealsThisWeek,
-      totalMealsThisWeek: enabledMealsCount * 7,
+      totalMealsThisWeek: totalMealsThisWeek,
     );
   }
 }

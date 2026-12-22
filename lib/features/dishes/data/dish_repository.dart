@@ -59,6 +59,7 @@ class DishRepository {
     List<DishCategory> categories = const [DishCategory.complete],
     MealType? mealType,
     List<String> tags = const [],
+    List<String> recipeIds = const [],
     bool isFrozen = false,
     int frozenPortions = 0,
   }) async {
@@ -70,6 +71,7 @@ class DishRepository {
       categories: categories,
       mealType: mealType,
       tags: tags,
+      recipeIds: recipeIds,
       createdAt: DateTime.now(),
       createdBy: createdBy,
       isFrozen: isFrozen,
@@ -116,6 +118,42 @@ class DishRepository {
       final dish = Dish.fromFirestore(snapshot);
       transaction.update(docRef, dish.addFrozenPortions(portions).toFirestore());
     });
+  }
+
+  /// Congele des portions d'une recette, en completant le plat deja cree
+  /// pour elle au lieu d'ajouter un doublon a chaque fois
+  Future<void> freezeRecipe({
+    required String familyId,
+    required String recipeId,
+    required String? dishId,
+    required String title,
+    required MealType? mealType,
+    required String? imageUrl,
+    required String createdBy,
+    required int portions,
+  }) async {
+    var target = dishId;
+    if (target == null) {
+      final linked = await _dishesCollection(familyId)
+          .where('recipeIds', arrayContains: recipeId)
+          .limit(1)
+          .get();
+      if (linked.docs.isNotEmpty) target = linked.docs.first.id;
+    }
+    if (target != null) {
+      await addToFreezer(familyId: familyId, dishId: target, portions: portions);
+      return;
+    }
+    await createDish(
+      familyId: familyId,
+      name: title,
+      createdBy: createdBy,
+      imageUrl: imageUrl,
+      mealType: mealType,
+      recipeIds: [recipeId],
+      isFrozen: true,
+      frozenPortions: portions,
+    );
   }
 
   /// Use portions from freezer

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/quantity_utils.dart';
 import '../../../family/data/family_repository.dart';
 import '../../data/recipe_repository.dart';
 import '../../domain/recipe.dart';
@@ -48,20 +49,24 @@ class _EditRecipeScreenState extends ConsumerState<EditRecipeScreen> {
     if (familyId == null) return;
 
     final recipe = await ref.read(recipeRepositoryProvider).getRecipe(familyId, widget.recipeId);
-    if (recipe != null && mounted) {
-      setState(() {
-        _recipe = recipe;
-        _titleController.text = recipe.title;
-        _descriptionController.text = recipe.description ?? '';
-        _prepTimeController.text = recipe.prepTime.toString();
-        _cookTimeController.text = recipe.cookTime.toString();
-        _servingsController.text = recipe.servings.toString();
-        _imageUrlController.text = recipe.imageUrl ?? '';
-        _ingredients = List.from(recipe.ingredients);
-        _instructions = List.from(recipe.instructions);
-        _isLoading = false;
-      });
+    if (!mounted) return;
+    if (recipe == null) {
+      // Supprimee entre-temps : ne pas tourner sans fin
+      context.pop();
+      return;
     }
+    setState(() {
+      _recipe = recipe;
+      _titleController.text = recipe.title;
+      _descriptionController.text = recipe.description ?? '';
+      _prepTimeController.text = recipe.prepTime.toString();
+      _cookTimeController.text = recipe.cookTime.toString();
+      _servingsController.text = recipe.servings.toString();
+      _imageUrlController.text = recipe.imageUrl ?? '';
+      _ingredients = List.from(recipe.ingredients);
+      _instructions = List.from(recipe.instructions);
+      _isLoading = false;
+    });
   }
 
   @override
@@ -83,19 +88,17 @@ class _EditRecipeScreenState extends ConsumerState<EditRecipeScreen> {
 
     try {
       final familyId = ref.read(currentFamilyIdProvider);
-      if (familyId == null) throw Exception('Non connecte');
+      if (familyId == null) throw Exception('Non connecté');
 
       final updatedRecipe = _recipe!.copyWith(
         title: _titleController.text.trim(),
-        description: _descriptionController.text.trim().isEmpty
-            ? null
-            : _descriptionController.text.trim(),
+        description: _descriptionController.text.trim(),
+        clearDescription: _descriptionController.text.trim().isEmpty,
         prepTime: int.tryParse(_prepTimeController.text) ?? 0,
         cookTime: int.tryParse(_cookTimeController.text) ?? 0,
         servings: int.tryParse(_servingsController.text) ?? 4,
-        imageUrl: _imageUrlController.text.trim().isEmpty
-            ? null
-            : _imageUrlController.text.trim(),
+        imageUrl: _imageUrlController.text.trim(),
+        clearImageUrl: _imageUrlController.text.trim().isEmpty,
         ingredients: _ingredients,
         instructions: _instructions,
       );
@@ -172,7 +175,7 @@ class _EditRecipeScreenState extends ConsumerState<EditRecipeScreen> {
                 setState(() {
                   _ingredients.add(Ingredient(
                     name: nameController.text.trim(),
-                    amount: double.tryParse(amountController.text),
+                    amount: QuantityUtils.parseNumber(amountController.text),
                     unit: unitController.text.trim().isEmpty ? null : unitController.text.trim(),
                   ));
                 });
@@ -193,7 +196,7 @@ class _EditRecipeScreenState extends ConsumerState<EditRecipeScreen> {
       builder: (context) {
         final nameController = TextEditingController(text: ingredient.name);
         final amountController = TextEditingController(
-            text: ingredient.amount?.toString() ?? '');
+            text: QuantityUtils.formatQuantity(ingredient.amount, null));
         final unitController = TextEditingController(text: ingredient.unit ?? '');
 
         return AlertDialog(
@@ -242,8 +245,9 @@ class _EditRecipeScreenState extends ConsumerState<EditRecipeScreen> {
                 setState(() {
                   _ingredients[index] = Ingredient(
                     name: nameController.text.trim(),
-                    amount: double.tryParse(amountController.text),
+                    amount: QuantityUtils.parseNumber(amountController.text),
                     unit: unitController.text.trim().isEmpty ? null : unitController.text.trim(),
+                    isPantryStaple: ingredient.isPantryStaple,
                   );
                 });
                 Navigator.pop(context);

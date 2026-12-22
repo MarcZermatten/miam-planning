@@ -16,7 +16,7 @@ final selectedWeekStartProvider = Provider<DateTime>((ref) {
   final offset = ref.watch(selectedWeekOffsetProvider);
   final now = DateTime.now();
   final currentWeekStart = MealPlan.getWeekStart(now);
-  return currentWeekStart.add(Duration(days: offset * 7));
+  return MealPlan.addDays(currentWeekStart, offset * 7);
 });
 
 /// Current week's meal plan
@@ -28,6 +28,25 @@ final currentMealPlanProvider = StreamProvider<MealPlan?>((ref) {
 
   final weekId = MealPlan.getWeekId(weekStart);
   return ref.watch(mealPlanRepositoryProvider).watchMealPlan(familyId, weekId);
+});
+
+/// Planning d'une semaine donnee (lundi), independant de la semaine
+/// affichee dans l'onglet Planning
+final weekMealPlanProvider =
+    StreamProvider.family<MealPlan?, DateTime>((ref, weekStart) {
+  final familyId = ref.watch(currentFamilyIdProvider);
+  if (familyId == null) return Stream.value(null);
+  return ref
+      .watch(mealPlanRepositoryProvider)
+      .watchMealPlan(familyId, MealPlan.getWeekId(weekStart));
+});
+
+/// Plannings de la semaine en cours et des suivantes (pour les rappels)
+final upcomingMealPlansProvider = StreamProvider<List<MealPlan>>((ref) {
+  final familyId = ref.watch(currentFamilyIdProvider);
+  if (familyId == null) return Stream.value([]);
+  final from = MealPlan.addDays(MealPlan.getWeekStart(DateTime.now()), -1);
+  return ref.watch(mealPlanRepositoryProvider).watchMealPlansFrom(familyId, from);
 });
 
 /// Meal plan repository for Firestore operations
@@ -79,6 +98,14 @@ class MealPlanRepository {
     });
   }
 
+  /// Watch every meal plan starting on or after [from]
+  Stream<List<MealPlan>> watchMealPlansFrom(String familyId, DateTime from) {
+    return _mealPlansRef(familyId)
+        .where('weekStart', isGreaterThanOrEqualTo: Timestamp.fromDate(from))
+        .snapshots()
+        .map((snapshot) => snapshot.docs.map(MealPlan.fromFirestore).toList());
+  }
+
   /// Set a meal in the plan
   Future<void> setMeal({
     required String familyId,
@@ -115,7 +142,8 @@ class MealPlanRepository {
     await _mealPlansRef(familyId).doc(plan.id).update(updatedPlan.toFirestore());
   }
 
-  /// Copy a meal plan from one week to another
+  /// Copy a meal plan from one week to another.
+  /// Les repas deja prevus dans la semaine cible sont conserves.
   Future<void> copyWeek({
     required String familyId,
     required DateTime sourceWeekStart,
@@ -132,25 +160,10 @@ class MealPlanRepository {
     final sourcePlan = MealPlan.fromFirestore(query.docs.first);
     final targetPlan = await getOrCreateMealPlan(familyId, targetWeekStart);
 
-    // Copy meals with adjusted dates
-    final daysDiff = targetWeekStart.difference(sourceWeekStart).inDays;
-    final newDays = <String, DayMeals>{};
-
-    sourcePlan.days.forEach((dateKey, dayMeals) {
-      final parts = dateKey.split('-');
-      final sourceDate = DateTime(
-        int.parse(parts[0]),
-        int.parse(parts[1]),
-        int.parse(parts[2]),
-      );
-      final targetDate = sourceDate.add(Duration(days: daysDiff));
-      final newKey =
-          '${targetDate.year}-${targetDate.month.toString().padLeft(2, '0')}-${targetDate.day.toString().padLeft(2, '0')}';
-      newDays[newKey] = dayMeals;
-    });
+    final merged = targetPlan.mergeWeekFrom(sourcePlan);
 
     await _mealPlansRef(familyId).doc(targetPlan.id).update({
-      'days': newDays.map((k, v) => MapEntry(k, v.toMap())),
+      'days': merged.days.map((k, v) => MapEntry(k, v.toMap())),
       'updatedAt': Timestamp.now(),
     });
   }
@@ -211,7 +224,7 @@ class MealPlanRepository {
         });
       }
 
-      currentWeekStart = currentWeekStart.add(const Duration(days: 7));
+      currentWeekStart = MealPlan.addDays(currentWeekStart, 7);
     }
 
     return recipeIds.toList();

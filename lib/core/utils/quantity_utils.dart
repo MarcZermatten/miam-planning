@@ -148,6 +148,10 @@ class QuantityUtils {
     return ParsedQuantity(amount: amount, unit: normalized ?? unit);
   }
 
+  /// Lit un nombre saisi au clavier suisse ("1,5" ou "1.5")
+  static double? parseNumber(String input) =>
+      double.tryParse(input.trim().replaceAll(',', '.'));
+
   /// Format a quantity for display
   static String formatQuantity(double? amount, String? unit) {
     if (amount == null) return unit ?? '';

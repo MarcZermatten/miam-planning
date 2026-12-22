@@ -35,25 +35,22 @@ class PantryItem {
     return name;
   }
 
-  /// Verifie si l'ingredient est expire
-  bool get isExpired {
-    if (expiresAt == null) return false;
-    return DateTime.now().isAfter(expiresAt!);
-  }
+  /// Perime a partir du lendemain de la date (le jour meme reste bon)
+  bool get isExpired => (daysUntilExpiry ?? 0) < 0;
 
   /// Verifie si l'ingredient expire bientot (dans 3 jours)
   bool get expiresSoon {
-    if (expiresAt == null) return false;
-    final threeDays = DateTime.now().add(const Duration(days: 3));
-    return expiresAt!.isBefore(threeDays) && !isExpired;
+    final days = daysUntilExpiry;
+    return days != null && days >= 0 && days <= 3;
   }
 
   /// Jours restants avant expiration (negatif si expire)
   int? get daysUntilExpiry {
     if (expiresAt == null) return null;
+    // En UTC : un jour de changement d'heure ne fait pas 24 h
     final today = DateTime.now();
-    final startOfToday = DateTime(today.year, today.month, today.day);
-    final expiry = DateTime(expiresAt!.year, expiresAt!.month, expiresAt!.day);
+    final startOfToday = DateTime.utc(today.year, today.month, today.day);
+    final expiry = DateTime.utc(expiresAt!.year, expiresAt!.month, expiresAt!.day);
     return expiry.difference(startOfToday).inDays;
   }
 

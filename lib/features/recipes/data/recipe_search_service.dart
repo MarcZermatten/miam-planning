@@ -2,13 +2,14 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:html/parser.dart' as html_parser;
 import '../../../core/config/api_keys.dart';
+import '../../../core/utils/ingredient_matcher.dart';
 
 /// Recipe search providers
 enum RecipeProvider {
   marmiton,
   cuisineAz,
   spoonacular,
-  bettyBossi, // En développement - nécessite backend Python
+  bettyBossi,
 }
 
 extension RecipeProviderExtension on RecipeProvider {
@@ -267,20 +268,9 @@ class RecipeSearchService {
     final results = <RecipeSearchResult>[];
     final seenUrls = <String>{};
 
-    // Strategy 1: Try direct Betty Bossi search endpoints
-    try {
-      final directResults = await _bettyBossiDirectSearch(query, maxResults);
-      for (final r in directResults) {
-        if (!seenUrls.contains(r.url)) {
-          seenUrls.add(r.url);
-          results.add(r);
-        }
-      }
-    } catch (e) {
-      print('Betty Bossi direct search failed: $e');
-    }
-
-    // Strategy 2: Scrape the recipe hub page filtered by query
+    // La recherche du site ne fonctionne que dans un navigateur : on filtre
+    // les pages de recettes, puis on complete avec DuckDuckGo.
+    // Strategy 1: Scrape the recipe hub page filtered by query
     if (results.length < maxResults) {
       try {
         final hubResults = await _bettyBossiHubScrape(query, maxResults - results.length);
@@ -295,7 +285,7 @@ class RecipeSearchService {
       }
     }
 
-    // Strategy 3: Use DuckDuckGo as fallback to find Betty Bossi recipes
+    // Strategy 2: Use DuckDuckGo as fallback to find Betty Bossi recipes
     if (results.length < maxResults) {
       try {
         final ddgResults = await _bettyBossiViaDuckDuckGo(query, maxResults - results.length);
@@ -313,47 +303,16 @@ class RecipeSearchService {
     return results;
   }
 
-  /// Direct search on Betty Bossi site
-  static Future<List<RecipeSearchResult>> _bettyBossiDirectSearch(
-    String query,
-    int maxResults,
-  ) async {
-    final encodedQuery = Uri.encodeComponent(query);
-    final results = <RecipeSearchResult>[];
-
-    // Try multiple URL patterns
-    final urls = [
-      'https://www.bettybossi.ch/fr/recettes/?query=$encodedQuery',
-      'https://www.bettybossi.ch/fr/Rezept/ShowResults/?text=$encodedQuery',
-      'https://www.bettybossi.ch/fr/suche?query=$encodedQuery&tab=rezepte',
-      'https://www.bettybossi.ch/de/Rezept/ShowResults/?text=$encodedQuery',
-    ];
-
-    for (final url in urls) {
-      if (results.length >= maxResults) break;
-
-      try {
-        final response = await http.get(Uri.parse(url), headers: _headers);
-        if (response.statusCode != 200) continue;
-
-        final body = utf8.decode(response.bodyBytes, allowMalformed: true);
-        final parsed = _parseBettyBossiPage(body, maxResults - results.length);
-        results.addAll(parsed);
-      } catch (_) {
-        continue;
-      }
-    }
-
-    return results;
-  }
-
   /// Scrape the Betty Bossi recipe hub and filter by query
   static Future<List<RecipeSearchResult>> _bettyBossiHubScrape(
     String query,
     int maxResults,
   ) async {
     final results = <RecipeSearchResult>[];
-    final queryWords = query.toLowerCase().split(' ');
+    final queryWords = IngredientMatcher.normalize(query)
+        .split(RegExp(r'\s+'))
+        .where((word) => word.length > 2)
+        .toList();
 
     // Try the main recipe pages
     final hubUrls = [
@@ -377,7 +336,7 @@ class RecipeSearchService {
         for (final recipe in allRecipes) {
           if (results.length >= maxResults) break;
 
-          final titleLower = recipe.title.toLowerCase();
+          final titleLower = IngredientMatcher.normalize(recipe.title);
           final urlLower = recipe.url.toLowerCase();
 
           // Check if any query word matches

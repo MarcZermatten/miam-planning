@@ -242,7 +242,7 @@ class RecipeRepository {
     final ratings = List<RecipeRating>.from(recipe.ratings);
 
     // Remove existing rating from same user
-    ratings.removeWhere((r) => r.odauyX6H2Z == rating.odauyX6H2Z);
+    ratings.removeWhere(rating.isSameAuthor);
     ratings.add(rating);
 
     await _recipesRef(familyId).doc(recipeId).update({

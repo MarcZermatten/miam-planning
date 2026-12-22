@@ -9,6 +9,7 @@ import '../../../auth/data/auth_repository.dart';
 import '../../../family/data/family_repository.dart';
 import '../../../recipes/data/recipe_repository.dart';
 import '../../data/meal_plan_repository.dart';
+import '../../domain/meal_plan.dart';
 import '../widgets/freezer_card.dart';
 import '../widgets/meal_stats_card.dart';
 import '../widgets/wines_alert_card.dart';
@@ -28,9 +29,12 @@ class HomeScreen extends ConsumerWidget {
     final today = DateTime.now();
     final dayName = AppConstants.weekDays[today.weekday - 1];
     final currentUser = ref.watch(currentUserProvider);
-    final mealPlanAsync = ref.watch(currentMealPlanProvider);
+    final mealPlanAsync = ref.watch(weekMealPlanProvider(MealPlan.getWeekStart(today)));
     final family = ref.watch(currentFamilyProvider).value;
-    final enabledMeals = family?.settings.enabledMeals ?? ['lunch', 'dinner'];
+    final enabledMeals = [
+      for (final meal in family?.settings.enabledMeals ?? ['lunch', 'dinner'])
+        if (family?.settings.isMealEnabled(today.weekday, meal) ?? true) meal,
+    ];
     final recipesAsync = ref.watch(familyRecipesProvider);
 
     // Get user's first name
@@ -86,7 +90,7 @@ class HomeScreen extends ConsumerWidget {
             Text(
               '$dayName ${today.day}/${today.month}',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: AppColors.textSecondary,
+                    color: context.colorTextSecondary,
                   ),
             ),
             const SizedBox(height: 24),
@@ -105,6 +109,12 @@ class HomeScreen extends ConsumerWidget {
               error: (e, _) => Text('Erreur: $e'),
               data: (mealPlan) {
                 final dayMeals = mealPlan?.getMealsForDate(today);
+                if (enabledMeals.isEmpty) {
+                  return Text(
+                    'Aucun repas à planifier aujourd\'hui',
+                    style: TextStyle(color: context.colorTextSecondary),
+                  );
+                }
                 return Column(
                   children: enabledMeals.map((mealType) {
                     final assignment = dayMeals?.getMeal(mealType);
@@ -115,7 +125,7 @@ class HomeScreen extends ConsumerWidget {
                     // Format meal display with accompaniment
                     String mealDisplay = 'Non planifié';
                     if (assignment != null && assignment.isNotEmpty) {
-                      mealDisplay = assignment.recipeTitle;
+                      mealDisplay = assignment.dishes.map((d) => d.dishName).join(' + ');
                       if (assignment.accompaniment != null &&
                           assignment.accompaniment!.isNotEmpty) {
                         mealDisplay += ' + ${assignment.accompaniment}';
@@ -131,8 +141,10 @@ class HomeScreen extends ConsumerWidget {
                         icon,
                         color,
                         hasRecipe: assignment != null && assignment.isNotEmpty,
-                        onTap: assignment != null && assignment.isNotEmpty
-                            ? () => context.push('/recipes/${assignment.recipeId}')
+                        // Plat rapide ou congele : pas de recette a ouvrir
+                        onTap: assignment?.firstDish?.recipeId != null
+                            ? () => context.push(
+                                '/recipes/${assignment!.firstDish!.recipeId}')
                             : () => context.go(AppRoutes.weeklyPlanner),
                       ),
                     );
@@ -224,7 +236,7 @@ class HomeScreen extends ConsumerWidget {
                     ...popular.take(3).map((recipe) => Card(
                       child: ListTile(
                         leading: CircleAvatar(
-                          backgroundColor: AppColors.surfaceVariant,
+                          backgroundColor: context.colorSurfaceVariant,
                           backgroundImage: recipe.imageUrl != null
                               ? NetworkImage(recipe.imageUrl!)
                               : null,
@@ -297,13 +309,13 @@ class HomeScreen extends ConsumerWidget {
         subtitle: Text(
           recipeName,
           style: TextStyle(
-            color: hasRecipe ? AppColors.textPrimary : AppColors.textHint,
+            color: hasRecipe ? context.colorTextPrimary : context.colorTextHint,
             fontWeight: hasRecipe ? FontWeight.w500 : FontWeight.normal,
           ),
         ),
         trailing: Icon(
           hasRecipe ? Icons.chevron_right : Icons.add_circle_outline,
-          color: hasRecipe ? null : AppColors.textHint,
+          color: hasRecipe ? null : context.colorTextHint,
         ),
         onTap: onTap,
       ),
