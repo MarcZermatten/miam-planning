@@ -8,6 +8,7 @@ import '../../auth/data/auth_repository.dart';
 import '../../family/data/family_repository.dart';
 import '../data/shopping_repository.dart';
 import '../domain/shopping_item.dart';
+import 'put_away_sheet.dart';
 
 class ShoppingListScreen extends ConsumerStatefulWidget {
   const ShoppingListScreen({super.key});
@@ -416,6 +417,20 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
               minHeight: 8,
             ),
           ),
+          if (checked > 0) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => showPutAwaySheet(
+                  context,
+                  items.where((i) => i.isChecked).toList(),
+                ),
+                icon: const Icon(Icons.kitchen),
+                label: const Text('Ranger les achats au stock'),
+              ),
+            ),
+          ],
         ],
       ),
     );

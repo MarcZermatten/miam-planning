@@ -49,6 +49,21 @@ class IngredientMatcher {
         .toList();
   }
 
+  /// Cle d'un ingredient : meme nom au singulier et aux accents pres
+  static String key(String name) {
+    final words = _words(name);
+    return words.isEmpty ? normalize(name) : words.join(' ');
+  }
+
+  /// Vrai si l'un precise l'autre ("oignon" / "oignon rouge")
+  static bool isVariant(String a, String b) {
+    final wordsA = _words(a).toSet();
+    final wordsB = _words(b).toSet();
+    if (wordsA.isEmpty || wordsB.isEmpty || key(a) == key(b)) return false;
+    return headWord(a) == headWord(b) &&
+        (wordsA.containsAll(wordsB) || wordsB.containsAll(wordsA));
+  }
+
   /// Mot principal d'un nom d'ingredient ("tomates cerises" -> "tomate")
   static String headWord(String name) {
     final words = _words(name);

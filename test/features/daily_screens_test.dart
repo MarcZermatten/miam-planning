@@ -19,13 +19,16 @@ import 'package:popote/features/meal_plan/data/meal_statistics_provider.dart';
 import 'package:popote/features/meal_plan/domain/meal_plan.dart';
 import 'package:popote/features/meal_plan/domain/meal_statistics.dart';
 import 'package:popote/features/meal_plan/presentation/screens/home_screen.dart';
+import 'package:popote/features/meal_plan/presentation/screens/weekly_planner_screen.dart';
 import 'package:popote/features/pantry/data/pantry_repository.dart';
 import 'package:popote/features/pantry/domain/pantry_item.dart';
 import 'package:popote/features/pantry/presentation/pantry_screen.dart';
 import 'package:popote/features/recipes/data/recipe_repository.dart';
 import 'package:popote/features/recipes/domain/recipe.dart';
+import 'package:popote/features/recipes/presentation/screens/recipe_detail_screen.dart';
 import 'package:popote/features/recipes/presentation/screens/recipes_screen.dart';
 import 'package:popote/features/shopping/data/shopping_repository.dart';
+import 'package:popote/features/shopping/domain/meal_shopping.dart';
 import 'package:popote/features/shopping/domain/shopping_item.dart';
 import 'package:popote/features/shopping/presentation/shopping_list_screen.dart';
 import 'package:popote/features/wallet/data/wallet_reminder_service.dart';
@@ -126,6 +129,27 @@ final _shopping = [
   ShoppingItem(id: 's2', name: 'Lait', category: ShoppingCategory.produitsFrais, addedAt: _today),
 ];
 
+/// Retour du magasin
+final _bought = [
+  ShoppingItem(id: 'b1', name: 'Tomates', category: ShoppingCategory.fruitsLegumes, quantity: 4, isChecked: true, addedAt: _today),
+  ShoppingItem(id: 'b2', name: 'Farine', category: ShoppingCategory.epicerie, quantity: 500, unit: 'g', isChecked: true, addedAt: _today),
+  ShoppingItem(id: 'b3', name: 'Savon', category: ShoppingCategory.hygiene, isChecked: true, addedAt: _today),
+];
+
+final _gratin = Recipe(
+  id: 'g1',
+  title: 'Gratin de la semaine',
+  createdAt: _today,
+  createdBy: 'u1',
+  ingredients: [
+    Ingredient(name: 'Pommes de terre', amount: 1, unit: 'kg'),
+    Ingredient(name: 'crème', amount: 2, unit: 'dl'),
+    Ingredient(name: 'beurre', amount: 50, unit: 'g'),
+    Ingredient(name: 'tomate cerise', amount: 12),
+    Ingredient(name: 'sel', isPantryStaple: true),
+  ],
+);
+
 Recipe _recipe(String id, String title, int minutes) => Recipe(
     id: id, title: title, prepTime: minutes, createdAt: _today, createdBy: 'u1');
 
@@ -171,7 +195,9 @@ class _Fakes {
 }
 
 Future<_Fakes> _pump(WidgetTester tester, Widget home,
-    {bool dark = false, Map<String, Object> prefs = const {}}) async {
+    {bool dark = false,
+    Map<String, Object> prefs = const {},
+    List<ShoppingItem>? shopping}) async {
   tester.view.physicalSize = const Size(412 * 2, 880 * 2);
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
@@ -200,18 +226,26 @@ Future<_Fakes> _pump(WidgetTester tester, Widget home,
         pantryItemsProvider.overrideWith((ref) => Stream.value(_pantry)),
         frozenDishesProvider.overrideWith((ref) => Stream.value(_dishes)),
         wineBottlesProvider.overrideWith((ref) => Stream.value(_wines)),
-        shoppingItemsProvider.overrideWith((ref) => Stream.value(_shopping)),
+        shoppingItemsProvider.overrideWith((ref) => Stream.value(shopping ?? _shopping)),
         shoppingHistoryProvider
             .overrideWith((ref) => Stream.value(['Café', 'Pâtes', 'Décafeiné'])),
         currentFamilyProvider.overrideWith((ref) => Stream.value(null)),
         familyMembersProvider.overrideWith((ref) => Stream.value(const [])),
         familyRecipesProvider.overrideWith((ref) => Stream.value(
-            [_recipe('r1', 'Croûte au fromage', 15), _recipe('r2', 'Papet vaudois', 90)])),
+            [_recipe('r1', 'Croûte au fromage', 15), _recipe('r2', 'Papet vaudois', 90), _gratin])),
         reminderBootstrapProvider.overrideWith((ref) {}),
         walletReminderBootstrapProvider.overrideWith((ref) {}),
         householdDocumentsProvider.overrideWith((ref) => Stream.value(const [])),
         healthEntriesProvider.overrideWith((ref) => Stream.value(const [])),
         weekMealPlanProvider.overrideWith((ref, week) => Stream.value(plan)),
+        currentMealPlanProvider.overrideWith((ref) => Stream.value(plan.setMeal(
+              _today,
+              'lunch',
+              MealAssignment(dishes: [
+                DishAssignment(dishId: 'g1', dishName: 'Gratin', recipeId: 'g1'),
+              ]),
+            ))),
+        recipeProvider.overrideWith((ref, id) => Stream.value(_gratin)),
         mealStatisticsStreamProvider.overrideWith((ref) => Stream.value(MealStatistics(
               topDishes: [DishUsage(dishId: 'a', dishName: 'Omelette', usageCount: 5)],
               daysSinceLastCooked: const {'zzz': 33},
@@ -386,6 +420,49 @@ void main() {
     await tester.enterText(find.byType(TextField), 'sushi');
     await tester.pumpAndSettle();
     expect(find.text('Aucune recette avec ces filtres'), findsOneWidget);
+  });
+
+  testWidgets('planning vers courses : seulement ce qui manque', (tester) async {
+    final fakes = await _pump(tester, const WeeklyPlannerScreen());
+    await tester.tap(find.byTooltip('Ajouter aux courses'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sans liste d\'ingrédients : Omelette, Salade verte.'), findsOneWidget);
+    await _capture(tester, '30-planning-courses');
+    await tester.tap(find.text('Ajouter 4 articles'));
+    await tester.pumpAndSettle();
+    final needs = fakes.shopping.named('addNeeds', 'needs') as List<ShoppingNeed>;
+    expect(needs.map((n) => n.name), ['Crème', 'Pain', 'Pommes de terre', 'Tomate cerise']);
+    expect(find.text('4 articles ajoutés aux courses'), findsOneWidget);
+  });
+
+  testWidgets('recette vers courses, en sombre', (tester) async {
+    await _pump(tester, const RecipeDetailScreen(recipeId: 'g1'), dark: true);
+    await tester.ensureVisible(find.text('Ajouter aux courses'));
+    await _capture(tester, '31-recette');
+    await tester.tap(find.text('Ajouter aux courses'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ajouter 3 articles'), findsOneWidget);
+    await _capture(tester, '32-recette-courses-sombre');
+  });
+
+  testWidgets('ranger les achats au stock', (tester) async {
+    final fakes = await _pump(tester, const ShoppingListScreen(), shopping: _bought);
+    await _capture(tester, '33-courses-cochees');
+    await tester.tap(find.text('Ranger les achats au stock'));
+    await tester.pumpAndSettle();
+    await _capture(tester, '34-ranger');
+    await tester.tap(find.text('Mettre 2 articles au stock'));
+    await tester.pumpAndSettle();
+    final stored = fakes.shopping.named('moveToPantry', 'pantryItems') as List<PantryItem>;
+    expect(stored.map((p) => p.name), ['Tomates', 'Farine']);
+    expect(stored.last.id, 'Farine', reason: 'complete le produit existant');
+    expect(stored.last.quantity, 1.5);
+    expect(fakes.shopping.named('moveToPantry', 'removedIds'), ['b1', 'b2', 'b3']);
+  });
+
+  testWidgets('courses sans article coche : pas de bouton Ranger', (tester) async {
+    await _pump(tester, const ShoppingListScreen());
+    expect(find.text('Ranger les achats au stock'), findsNothing);
   });
 
   for (final dark in [false, true]) {

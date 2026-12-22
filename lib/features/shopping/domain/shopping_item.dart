@@ -224,6 +224,10 @@ class ShoppingItem {
 
   static final _meatCutPatterns = _meatCuts.map(_wordPattern).toList();
 
+  /// Vrai si [name] contient [keyword] en mot entier (accents ignores)
+  static bool containsWord(String name, String keyword) =>
+      _wordPattern(keyword).hasMatch(IngredientMatcher.normalize(name));
+
   /// Mot entier, singulier ou pluriel : "eau" ne matche pas "gateau"
   static RegExp _wordPattern(String keyword) {
     final words = keyword.split(' ').map((w) => '$w(?:e?s|x|e)?');

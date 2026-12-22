@@ -10,6 +10,8 @@ import '../../../dishes/data/dish_repository.dart';
 import '../../../dishes/data/quick_dish_repository.dart';
 import '../../../dishes/domain/dish.dart';
 import '../../../dishes/domain/quick_dish.dart';
+import '../../../shopping/domain/meal_shopping.dart';
+import '../../../shopping/presentation/meal_shopping_sheet.dart';
 import '../../data/meal_plan_repository.dart';
 import '../../domain/meal_plan.dart';
 
@@ -20,6 +22,8 @@ class WeeklyPlannerScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final weekStart = ref.watch(selectedWeekStartProvider);
     final mealPlanAsync = ref.watch(currentMealPlanProvider);
+    // Charge d'avance pour l'ajout aux courses
+    ref.watch(familyRecipesProvider);
     final family = ref.watch(currentFamilyProvider).value;
     final enabledMeals = family?.settings.enabledMeals ?? ['lunch', 'dinner'];
 
@@ -27,6 +31,11 @@ class WeeklyPlannerScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Planning'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.add_shopping_cart),
+            tooltip: 'Ajouter aux courses',
+            onPressed: () => _showShoppingSheet(context, ref, weekStart),
+          ),
           IconButton(
             icon: const Icon(Icons.content_copy),
             tooltip: 'Copier la semaine',
@@ -899,6 +908,29 @@ class WeeklyPlannerScreen extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+
+  /// Ingredients des repas a venir de la semaine affichee
+  void _showShoppingSheet(BuildContext context, WidgetRef ref, DateTime weekStart) {
+    final recipes = ref.read(familyRecipesProvider);
+    final plan = ref.read(currentMealPlanProvider);
+    // Sans les recettes chargees, tous les plats sembleraient sans ingredients
+    if (!recipes.hasValue || plan.isLoading) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Chargement en cours, réessayez')),
+      );
+      return;
+    }
+    final weekEnd = MealPlan.addDays(weekStart, 6);
+    final today = DateTime.now();
+    final from = _isSameWeek(weekStart, today) ? today : weekStart;
+    showMealShoppingSheet(
+      context,
+      subtitle: 'Repas du ${from.day}.${from.month} au ${weekEnd.day}.${weekEnd.month}',
+      meals: plan.value == null
+          ? const MealIngredients(ingredients: [])
+          : MealIngredients.fromPlan(plan.value!, recipes.value!, today: today),
     );
   }
 

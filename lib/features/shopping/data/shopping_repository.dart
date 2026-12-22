@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../family/data/family_repository.dart';
+import '../../pantry/domain/pantry_item.dart';
+import '../domain/meal_shopping.dart';
 import '../domain/shopping_item.dart';
 
 final shoppingRepositoryProvider = Provider<ShoppingRepository>((ref) {
@@ -119,6 +121,57 @@ class ShoppingRepository {
       if (name.trim().isEmpty) continue;
       await _updateHistory(familyId, name.trim(), ShoppingItem.detectCategory(name));
     }
+  }
+
+  /// Ajoute les ingredients manquants des repas. Si l'article est deja sur
+  /// la liste, sa quantite augmente au lieu de creer un doublon.
+  Future<void> addNeeds({
+    required String familyId,
+    required List<ShoppingNeed> needs,
+    String? addedBy,
+  }) async {
+    final batch = _firestore.batch();
+    for (final need in needs) {
+      final item = need.listItem;
+      final total = item?.quantity == null || need.quantity == null
+          ? null
+          : addQuantities(item!.quantity!, item.unit, need.quantity!, need.unit);
+      if (total != null) {
+        batch.update(
+            _shoppingCollection(familyId).doc(item!.id), {'quantity': total});
+        continue;
+      }
+      batch.set(_shoppingCollection(familyId).doc(), {
+        'name': need.name,
+        'category': ShoppingItem.detectCategory(need.name).name,
+        'quantity': need.quantity,
+        'unit': need.unit,
+        'isChecked': false,
+        'addedAt': FieldValue.serverTimestamp(),
+        'addedBy': addedBy,
+      });
+    }
+    await batch.commit();
+  }
+
+  /// Passe des achats au stock et les retire de la liste, en un seul lot :
+  /// jamais l'un sans l'autre
+  Future<void> moveToPantry({
+    required String familyId,
+    required List<PantryItem> pantryItems,
+    required List<String> removedIds,
+  }) async {
+    final pantry =
+        _firestore.collection('families').doc(familyId).collection('pantry');
+    final batch = _firestore.batch();
+    for (final item in pantryItems) {
+      final doc = item.id.isEmpty ? pantry.doc() : pantry.doc(item.id);
+      batch.set(doc, item.toFirestore());
+    }
+    for (final id in removedIds) {
+      batch.delete(_shoppingCollection(familyId).doc(id));
+    }
+    await batch.commit();
   }
 
   /// Update item history for suggestions

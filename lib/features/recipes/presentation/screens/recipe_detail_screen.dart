@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../family/data/family_repository.dart';
+import '../../../shopping/domain/meal_shopping.dart';
+import '../../../shopping/presentation/meal_shopping_sheet.dart';
 import '../../data/recipe_repository.dart';
 import '../../domain/recipe.dart';
 
@@ -111,7 +113,8 @@ class RecipeDetailScreen extends ConsumerWidget {
                         Icons.shopping_basket_outlined,
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
-                          children: recipe.ingredients.map((ing) {
+                          children: [
+                            ...recipe.ingredients.map((ing) {
                             return Padding(
                               padding: const EdgeInsets.symmetric(vertical: 4),
                               child: Row(
@@ -126,7 +129,21 @@ class RecipeDetailScreen extends ConsumerWidget {
                                 ],
                               ),
                             );
-                          }).toList(),
+                          }),
+                            if (recipe.ingredients.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              OutlinedButton.icon(
+                                onPressed: () => showMealShoppingSheet(
+                                  context,
+                                  subtitle:
+                                      '${recipe.title}, pour ${recipe.servings} personnes',
+                                  meals: MealIngredients.fromRecipe(recipe),
+                                ),
+                                icon: const Icon(Icons.add_shopping_cart),
+                                label: const Text('Ajouter aux courses'),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                       const SizedBox(height: 24),
