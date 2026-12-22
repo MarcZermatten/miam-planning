@@ -29,7 +29,7 @@ void main() {
     )) as Map<String, dynamic>;
     expect(json, hasLength(8));
     final today = json['2026-12-24'];
-    expect(today['title'], contains('24 décembre'));
+    expect(today['title'], 'Jeudi 24 décembre');
     expect(today['today'], 'Papier et carton (avant 7 h)\n16:00  Crèche\nSouper : Fondue');
     expect(today['tomorrow'], startsWith('Noël'));
     expect(json['2026-12-31'], isNotNull);

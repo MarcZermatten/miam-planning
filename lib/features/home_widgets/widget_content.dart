@@ -25,12 +25,14 @@ String todayWidgetJson({
   return jsonEncode({
     for (var i = 0; i < 8; i++)
       _dateKey(addDays(now, i)): {
-        'title': longDay(addDays(now, i)),
+        'title': _capitalized(longDay(addDays(now, i))),
         'today': linesFor(addDays(now, i)),
         'tomorrow': linesFor(addDays(now, i + 1)),
       },
   });
 }
+
+String _capitalized(String s) => s[0].toUpperCase() + s.substring(1);
 
 String _dateKey(DateTime d) =>
     '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';

@@ -30,6 +30,9 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+            <!-- popote://open/... vient des widgets : home_widget le transmet,
+                 Flutter ne doit pas en faire sa route de depart -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
@@ -40,9 +43,6 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
-
-        <!-- popote://open/... vient des widgets et passe par home_widget -->
-        <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
 
         <receiver android:name=".TodayWidget" android:exported="false" android:label="@string/today_widget_label">
             <intent-filter>
