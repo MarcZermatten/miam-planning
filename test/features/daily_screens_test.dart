@@ -39,6 +39,11 @@ import 'package:popote/features/shopping/data/shopping_repository.dart';
 import 'package:popote/features/shopping/domain/meal_shopping.dart';
 import 'package:popote/features/shopping/domain/shopping_item.dart';
 import 'package:popote/features/shopping/presentation/shopping_list_screen.dart';
+import 'package:popote/features/dishes/data/dish_repository.dart';
+import 'package:popote/features/meal_plan/presentation/screens/meal_ideas_screen.dart';
+import 'package:popote/features/shopping/data/recurring_repository.dart';
+import 'package:popote/features/shopping/domain/recurring_item.dart';
+import 'package:popote/features/shopping/presentation/recurring_items_screen.dart';
 import 'package:popote/features/tasks/data/task_repository.dart';
 import 'package:popote/features/tasks/domain/household_task.dart';
 import 'package:popote/features/tasks/presentation/tasks_screen.dart';
@@ -79,6 +84,16 @@ class _FakeWine extends _Recorder implements WineRepository {
 }
 
 class _FakeAgenda extends _Recorder implements AgendaRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => record(invocation);
+}
+
+class _FakePlans extends _Recorder implements MealPlanRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => record(invocation);
+}
+
+class _FakeRecurring extends _Recorder implements RecurringRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) => record(invocation);
 }
@@ -250,6 +265,8 @@ class _Fakes {
   final shopping = _FakeShopping();
   final agenda = _FakeAgenda();
   final tasks = _FakeTasks();
+  final recurring = _FakeRecurring();
+  final plans = _FakePlans();
 }
 
 Future<_Fakes> _pump(WidgetTester tester, Widget home,
@@ -309,6 +326,13 @@ Future<_Fakes> _pump(WidgetTester tester, Widget home,
               ),
             ]),
         agendaReminderBootstrapProvider.overrideWith((ref) {}),
+        recurringBootstrapProvider.overrideWith((ref) {}),
+        mealPlanRepositoryProvider.overrideWithValue(fakes.plans),
+        upcomingMealPlansProvider.overrideWith((ref) => Stream.value(const [])),
+        recurringRepositoryProvider.overrideWithValue(fakes.recurring),
+        recurringItemsProvider.overrideWith((ref) => Stream.value([
+              RecurringItem(id: 'r1', name: 'Lait', quantity: 2, unit: 'l', everyWeeks: 1, nextDate: _inDays(3)),
+            ])),
         familyRecipesProvider.overrideWith((ref) => Stream.value(
             [_recipe('r1', 'Croûte au fromage', 15), _recipe('r2', 'Papet vaudois', 90), _gratin])),
         reminderBootstrapProvider.overrideWith((ref) {}),
@@ -573,6 +597,34 @@ void main() {
     await tester.tap(find.textContaining('Seulement'));
     await tester.pumpAndSettle();
     expect((fakes.agenda.positional('save', 1) as FamilyEvent).skipped, [_inDays(0)]);
+  });
+
+  for (final dark in [false, true]) {
+    testWidgets('idees de repas ${dark ? 'sombre' : 'clair'}', (tester) async {
+      final fakes = await _pump(tester, const MealIdeasScreen(), dark: dark);
+      await _capture(tester, dark ? '47-idees-sombre' : '46-idees');
+      await tester.tap(find.byTooltip('Planifier').first);
+      await tester.pumpAndSettle();
+      if (!dark) await _capture(tester, '48-idees-repas');
+      await tester.tap(find.textContaining('Demain, souper'));
+      await tester.pumpAndSettle();
+      expect(fakes.plans.named('addDish', 'mealType'), 'dinner');
+      expect(fakes.plans.named('addDish', 'date'), _inDays(1));
+      await tester.tap(find.text('Courses'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ajouter aux courses'), findsOneWidget);
+    });
+  }
+
+  testWidgets('articles recurrents', (tester) async {
+    final fakes = await _pump(tester, const RecurringItemsScreen());
+    await tester.tap(find.text('Lait (2 l)'));
+    await tester.pumpAndSettle();
+    await _capture(tester, '49-recurrent');
+    await tester.enterText(find.widgetWithText(TextField, 'Quantité'), '1,5');
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+    expect((fakes.recurring.positional('save', 1) as RecurringItem).quantity, 1.5);
   });
 
   testWidgets('agenda : reglages', (tester) async {

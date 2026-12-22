@@ -15,6 +15,7 @@ import '../widgets/meal_stats_card.dart';
 import '../widgets/wines_alert_card.dart';
 import '../../../agenda/data/agenda_reminder_service.dart';
 import '../../../agenda/presentation/today_card.dart';
+import '../../../shopping/data/recurring_repository.dart';
 import '../../../wallet/data/wallet_reminder_service.dart';
 import '../../../wallet/presentation/widgets/deadlines_card.dart';
 
@@ -29,6 +30,8 @@ class HomeScreen extends ConsumerWidget {
     ref.watch(walletReminderBootstrapProvider);
     // Agenda, poubelles et taches
     ref.watch(agendaReminderBootstrapProvider);
+    // Articles recurrents arrives a echeance
+    ref.watch(recurringBootstrapProvider);
 
     final today = DateTime.now();
     final dayName = AppConstants.weekDays[today.weekday - 1];
@@ -98,14 +101,22 @@ class HomeScreen extends ConsumerWidget {
             const TodayCard(),
 
             // Today's meals (from actual meal plan)
-            const Text(
-              'Repas du jour',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Repas du jour',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () => context.push(AppRoutes.mealIdeas),
+                  icon: const Icon(Icons.lightbulb_outline, size: 20),
+                  label: const Text('Des idées'),
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 4),
             mealPlanAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => Text('Erreur: $e'),

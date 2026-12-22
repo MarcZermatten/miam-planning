@@ -9,14 +9,24 @@ import '../../../shopping/presentation/meal_shopping_sheet.dart';
 import '../../data/recipe_repository.dart';
 import '../../domain/recipe.dart';
 
-class RecipeDetailScreen extends ConsumerWidget {
+class RecipeDetailScreen extends ConsumerStatefulWidget {
   final String recipeId;
 
   const RecipeDetailScreen({super.key, required this.recipeId});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final recipeAsync = ref.watch(recipeProvider(recipeId));
+  ConsumerState<RecipeDetailScreen> createState() => _RecipeDetailScreenState();
+}
+
+class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
+  /// Nombre de personnes choisi a la main
+  int? _people;
+
+  @override
+  Widget build(BuildContext context) {
+    final recipeAsync = ref.watch(recipeProvider(widget.recipeId));
+    final familyServings =
+        ref.watch(currentFamilyProvider).value?.settings.servings;
 
     return recipeAsync.when(
       loading: () => Scaffold(
@@ -34,6 +44,8 @@ class RecipeDetailScreen extends ConsumerWidget {
             body: const Center(child: Text('Recette introuvable')),
           );
         }
+
+        final people = _people ?? familyServings ?? recipe.servings;
 
         return Scaffold(
           body: CustomScrollView(
@@ -114,7 +126,8 @@ class RecipeDetailScreen extends ConsumerWidget {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            ...recipe.ingredients.map((ing) {
+                            _buildPeopleStepper(recipe, people),
+                            ...recipe.ingredientsFor(people).map((ing) {
                             return Padding(
                               padding: const EdgeInsets.symmetric(vertical: 4),
                               child: Row(
@@ -136,8 +149,9 @@ class RecipeDetailScreen extends ConsumerWidget {
                                 onPressed: () => showMealShoppingSheet(
                                   context,
                                   subtitle:
-                                      '${recipe.title}, pour ${recipe.servings} personnes',
-                                  meals: MealIngredients.fromRecipe(recipe),
+                                      '${recipe.title}, pour $people personne${people > 1 ? 's' : ''}',
+                                  meals: MealIngredients.fromRecipe(recipe,
+                                      servings: people),
                                 ),
                                 icon: const Icon(Icons.add_shopping_cart),
                                 label: const Text('Ajouter aux courses'),
@@ -245,6 +259,32 @@ class RecipeDetailScreen extends ConsumerWidget {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildPeopleStepper(Recipe recipe, int people) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            people == recipe.servings
+                ? 'Pour $people personne${people > 1 ? 's' : ''}'
+                : 'Pour $people personne${people > 1 ? 's' : ''} '
+                    '(recette pour ${recipe.servings})',
+            style: TextStyle(color: context.colorTextSecondary),
+          ),
+        ),
+        IconButton(
+          icon: const Icon(Icons.remove_circle_outline),
+          tooltip: 'Une personne de moins',
+          onPressed: people > 1 ? () => setState(() => _people = people - 1) : null,
+        ),
+        IconButton(
+          icon: const Icon(Icons.add_circle_outline),
+          tooltip: 'Une personne de plus',
+          onPressed: people < 30 ? () => setState(() => _people = people + 1) : null,
+        ),
+      ],
     );
   }
 

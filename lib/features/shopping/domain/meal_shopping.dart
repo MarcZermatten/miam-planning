@@ -21,9 +21,12 @@ class MealIngredients {
     this.withoutIngredients = const [],
   });
 
-  factory MealIngredients.fromRecipe(Recipe recipe) => MealIngredients(
+  /// [servings] : nombre de personnes, celui de la recette sinon
+  factory MealIngredients.fromRecipe(Recipe recipe, {int? servings}) =>
+      MealIngredients(
         ingredients: [
-          for (final i in recipe.ingredients) (ingredient: i, source: recipe.title),
+          for (final i in recipe.ingredientsFor(servings))
+            (ingredient: i, source: recipe.title),
         ],
       );
 
@@ -32,6 +35,7 @@ class MealIngredients {
     MealPlan plan,
     List<Recipe> recipes, {
     required DateTime today,
+    int? servings,
   }) {
     final byId = {for (final r in recipes) r.id: r};
     final firstDay = DateTime(today.year, today.month, today.day);
@@ -50,7 +54,8 @@ class MealIngredients {
             unknown.add(dish.dishName);
             continue;
           }
-          ingredients.addAll(MealIngredients.fromRecipe(recipe).ingredients);
+          ingredients.addAll(
+              MealIngredients.fromRecipe(recipe, servings: servings).ingredients);
         }
         // "Pâtes", "Riz + salade"
         for (final side in (meal.accompaniment ?? '').split(RegExp(r'[+,]'))) {

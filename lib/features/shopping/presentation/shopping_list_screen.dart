@@ -9,6 +9,7 @@ import '../../family/data/family_repository.dart';
 import '../data/shopping_repository.dart';
 import '../domain/shopping_item.dart';
 import 'put_away_sheet.dart';
+import 'recurring_items_screen.dart';
 
 class ShoppingListScreen extends ConsumerStatefulWidget {
   const ShoppingListScreen({super.key});
@@ -49,6 +50,14 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
           PopupMenuButton<String>(
             onSelected: _handleMenuAction,
             itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: 'recurring',
+                child: ListTile(
+                  leading: Icon(Icons.repeat),
+                  title: Text('Articles récurrents'),
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
               const PopupMenuItem(
                 value: 'clear_checked',
                 child: ListTile(
@@ -640,6 +649,12 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
   }
 
   void _handleMenuAction(String action) {
+    if (action == 'recurring') {
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const RecurringItemsScreen()),
+      );
+      return;
+    }
     final familyId = ref.read(currentFamilyIdProvider);
     if (familyId == null) return;
 

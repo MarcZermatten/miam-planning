@@ -69,6 +69,12 @@ class FamilySettings {
   /// Secteur de ramassage des dechets (Gland) : 'north', 'south' ou null
   final String? wasteSector;
 
+  /// Personnes a table ; null = quantites telles qu'ecrites dans la recette
+  final int? servings;
+
+  /// Consignes pour la baby-sitter (telephones, wifi, rituels...)
+  final String? sitterInfo;
+
   FamilySettings({
     List<String>? enabledMeals,
     this.weekStartDay = 1,
@@ -76,6 +82,8 @@ class FamilySettings {
     this.reminderMinutesBefore = 60, // Default: 1 hour before
     Set<String>? disabledMealSlots,
     this.wasteSector,
+    this.servings,
+    this.sitterInfo,
   }) : enabledMeals = enabledMeals ?? ['lunch', 'dinner'],
        disabledMealSlots = disabledMealSlots ?? {};
 
@@ -87,6 +95,8 @@ class FamilySettings {
       reminderMinutesBefore: map['reminderMinutesBefore'] ?? 60,
       disabledMealSlots: Set<String>.from(map['disabledMealSlots'] ?? []),
       wasteSector: map['wasteSector'] as String?,
+      servings: (map['servings'] as num?)?.toInt(),
+      sitterInfo: map['sitterInfo'] as String?,
     );
   }
 
@@ -98,6 +108,8 @@ class FamilySettings {
       'reminderMinutesBefore': reminderMinutesBefore,
       'disabledMealSlots': disabledMealSlots.toList(),
       'wasteSector': wasteSector,
+      'servings': servings,
+      'sitterInfo': sitterInfo,
     };
   }
 
@@ -108,6 +120,8 @@ class FamilySettings {
     int? reminderMinutesBefore,
     Set<String>? disabledMealSlots,
     String? Function()? wasteSector,
+    int? Function()? servings,
+    String? sitterInfo,
   }) {
     return FamilySettings(
       enabledMeals: enabledMeals ?? this.enabledMeals,
@@ -116,6 +130,8 @@ class FamilySettings {
       reminderMinutesBefore: reminderMinutesBefore ?? this.reminderMinutesBefore,
       disabledMealSlots: disabledMealSlots ?? this.disabledMealSlots,
       wasteSector: wasteSector != null ? wasteSector() : this.wasteSector,
+      servings: servings != null ? servings() : this.servings,
+      sitterInfo: sitterInfo ?? this.sitterInfo,
     );
   }
 

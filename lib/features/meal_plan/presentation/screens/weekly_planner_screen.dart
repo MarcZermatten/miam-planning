@@ -930,7 +930,12 @@ class WeeklyPlannerScreen extends ConsumerWidget {
       subtitle: 'Repas du ${from.day}.${from.month} au ${weekEnd.day}.${weekEnd.month}',
       meals: plan.value == null
           ? const MealIngredients(ingredients: [])
-          : MealIngredients.fromPlan(plan.value!, recipes.value!, today: today),
+          : MealIngredients.fromPlan(
+              plan.value!,
+              recipes.value!,
+              today: today,
+              servings: ref.watch(currentFamilyProvider).value?.settings.servings,
+            ),
     );
   }
 

@@ -16,6 +16,7 @@ import '../features/shopping/presentation/shopping_list_screen.dart';
 import '../features/family/presentation/screens/family_settings_screen.dart';
 import '../features/family/presentation/screens/family_setup_screen.dart';
 import '../features/agenda/presentation/agenda_screen.dart';
+import '../features/meal_plan/presentation/screens/meal_ideas_screen.dart';
 import '../features/tasks/presentation/tasks_screen.dart';
 import '../features/wallet/presentation/screens/wallet_screen.dart';
 
@@ -37,6 +38,7 @@ class AppRoutes {
   static const wallet = '/wallet';
   static const agenda = '/agenda';
   static const tasks = '/tasks';
+  static const mealIdeas = '/ideas';
 }
 
 /// App router configuration
@@ -114,6 +116,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.agenda,
         builder: (context, state) => const AgendaScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.mealIdeas,
+        builder: (context, state) => const MealIdeasScreen(),
       ),
       GoRoute(
         path: AppRoutes.tasks,

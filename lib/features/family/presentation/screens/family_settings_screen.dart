@@ -585,6 +585,26 @@ class _FamilySettingsScreenState extends ConsumerState<FamilySettingsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Card(
+          child: ListTile(
+            title: const Text('Personnes à table'),
+            subtitle: const Text('Adapte les quantités des recettes et des courses'),
+            trailing: DropdownButton<int?>(
+              value: family.settings.servings,
+              underline: const SizedBox.shrink(),
+              items: [
+                const DropdownMenuItem(value: null, child: Text('Selon la recette')),
+                for (var n = 1; n <= 12; n++)
+                  DropdownMenuItem(value: n, child: Text('$n')),
+              ],
+              onChanged: (n) => ref.read(familyRepositoryProvider).updateFamily(
+                    family.id,
+                    settings: family.settings.copyWith(servings: () => n),
+                  ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
         // Global meal types
         Card(
           child: Column(

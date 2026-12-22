@@ -9,16 +9,26 @@ class ScannedCode {
   const ScannedCode(this.code, this.format);
 }
 
-/// Scanne le code d'une carte avec l'appareil photo.
+/// Scanne un code avec l'appareil photo : une carte, ou un produit si
+/// [productOnly] (codes EAN et UPC seulement).
 class BarcodeScannerScreen extends StatefulWidget {
-  const BarcodeScannerScreen({super.key});
+  final bool productOnly;
+  const BarcodeScannerScreen({super.key, this.productOnly = false});
 
   @override
   State<BarcodeScannerScreen> createState() => _BarcodeScannerScreenState();
 }
 
 class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
-  final _controller = MobileScannerController();
+  static const _productFormats = [
+    BarcodeFormat.ean13,
+    BarcodeFormat.ean8,
+    BarcodeFormat.upcA,
+  ];
+
+  late final _controller = MobileScannerController(
+    formats: widget.productOnly ? _productFormats : const [],
+  );
   bool _done = false;
 
   @override
@@ -47,7 +57,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        title: const Text('Scanner la carte'),
+        title: Text(widget.productOnly ? 'Scanner un produit' : 'Scanner la carte'),
         actions: [
           IconButton(
             icon: const Icon(Icons.flashlight_on_outlined),
@@ -80,10 +90,12 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
               width: double.infinity,
               color: Colors.black.withValues(alpha: 0.6),
               padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-              child: const Text(
-                'Placez le code-barres ou le QR code de la carte dans le cadre.',
+              child: Text(
+                widget.productOnly
+                    ? 'Placez le code-barres du produit dans le cadre.'
+                    : 'Placez le code-barres ou le QR code de la carte dans le cadre.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white),
+                style: const TextStyle(color: Colors.white),
               ),
             ),
           ),

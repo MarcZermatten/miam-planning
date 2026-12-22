@@ -14,6 +14,11 @@ import '../../wine/data/wine_repository.dart';
 import '../../wine/domain/wine_bottle.dart';
 import '../data/pantry_repository.dart';
 import '../data/stock_sort_provider.dart';
+import '../../../core/utils/background_write.dart';
+import '../../shopping/domain/put_away.dart';
+import '../../shopping/domain/shopping_item.dart';
+import '../../wallet/presentation/screens/barcode_scanner_screen.dart';
+import '../data/product_lookup.dart';
 import '../domain/pantry_item.dart';
 import '../domain/stock_sort.dart';
 
@@ -213,6 +218,12 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
             icon: const Icon(Icons.flash_on),
             label: const Text('Ajout rapide'),
           ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _scanProduct,
+            icon: const Icon(Icons.qr_code_scanner),
+            label: const Text('Scanner un produit'),
+          ),
         ],
       ),
     );
@@ -317,13 +328,30 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: SizedBox(
             width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: _showQuickAddDialog,
-              icon: const Icon(Icons.flash_on),
-              label: const Text('Ajout rapide'),
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-              ),
+            child: Row(
+              spacing: 8,
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _showQuickAddDialog,
+                    icon: const Icon(Icons.flash_on),
+                    label: const Text('Ajout rapide'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _scanProduct,
+                    icon: const Icon(Icons.qr_code_scanner),
+                    label: const Text('Scanner'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -1644,26 +1672,69 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
     ];
   }
 
-  void _showAddDialog() {
-    final nameController = TextEditingController();
-    final quantityController = TextEditingController();
-    final unitController = TextEditingController();
+  /// Scanne un produit, le reconnait si possible et propose de l'ajouter
+  Future<void> _scanProduct() async {
+    final scan = await Navigator.of(context).push<ScannedCode>(
+      MaterialPageRoute(
+        builder: (_) => const BarcodeScannerScreen(productOnly: true),
+      ),
+    );
+    final familyId = ref.read(currentFamilyIdProvider);
+    if (scan == null || familyId == null || !mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(const SnackBar(content: Text('Recherche du produit…')));
+    ScannedProduct? product;
+    String? message;
+    try {
+      product = await ref.read(productLookupProvider).find(familyId, scan.code);
+      if (product == null) {
+        message = 'Produit inconnu : donnez-lui un nom, Popote le retiendra.';
+      }
+    } catch (_) {
+      message = 'Recherche impossible sans réseau : donnez-lui un nom.';
+    }
+    messenger.clearSnackBars();
+    if (mounted) _showAddDialog(barcode: scan.code, product: product, message: message);
+  }
+
+  void _showAddDialog({String? barcode, ScannedProduct? product, String? message}) {
+    final nameController = TextEditingController(text: product?.name);
+    final quantityController = TextEditingController(
+        text: QuantityUtils.formatQuantity(product?.quantity, null));
+    final unitController = TextEditingController(text: product?.unit);
     bool isStaple = false;
-    PantryCategory? selectedCategory;
-    DateTime? expiresAt;
+    // Rayon et date proposes d'apres le nom, comme au retour des courses
+    final guess = product == null
+        ? null
+        : ShoppingItem(
+            id: '',
+            name: product.name,
+            category: ShoppingItem.detectCategory(product.name),
+            addedAt: DateTime.now(),
+          );
+    PantryCategory? selectedCategory =
+        PantryCategory.fromString(product?.category) ??
+            (guess == null ? null : pantryCategoryFor(guess));
+    DateTime? expiresAt =
+        guess == null ? null : suggestExpiry(guess, DateTime.now());
 
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Ajouter un ingrédient'),
+          title: Text(barcode == null ? 'Ajouter un ingrédient' : 'Produit scanné'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (message != null) ...[
+                  Text(message),
+                  const SizedBox(height: 12),
+                ],
                 TextField(
                   controller: nameController,
-                  autofocus: true,
+                  autofocus: product == null,
                   decoration: const InputDecoration(
                     labelText: 'Ingrédient *',
                     hintText: 'Ex: Tomates',
@@ -1726,18 +1797,36 @@ class _PantryScreenState extends ConsumerState<PantryScreen>
                 final familyId = ref.read(currentFamilyIdProvider);
                 if (familyId == null) return;
 
-                await ref.read(pantryRepositoryProvider).addItem(
-                      familyId: familyId,
-                      name: nameController.text.trim(),
-                      category: selectedCategory?.name,
-                      quantity: double.tryParse(
-                          quantityController.text.replaceAll(',', '.')),
-                      unit: unitController.text.trim().isEmpty
-                          ? null
-                          : unitController.text.trim(),
-                      isStaple: isStaple,
-                      expiresAt: expiresAt,
-                    );
+                final added = ScannedProduct(
+                  name: nameController.text.trim(),
+                  quantity: double.tryParse(
+                      quantityController.text.replaceAll(',', '.')),
+                  unit: unitController.text.trim().isEmpty
+                      ? null
+                      : unitController.text.trim(),
+                  category: selectedCategory?.name,
+                );
+                writeInBackground(
+                  this.context,
+                  ref.read(pantryRepositoryProvider).addItem(
+                        familyId: familyId,
+                        name: added.name,
+                        category: added.category,
+                        quantity: added.quantity,
+                        unit: added.unit,
+                        isStaple: isStaple,
+                        expiresAt: expiresAt,
+                      ),
+                );
+                if (barcode == null) return;
+                writeInBackground(
+                  this.context,
+                  ref.read(productLookupProvider).remember(familyId, barcode, added),
+                );
+                ScaffoldMessenger.of(this.context).showSnackBar(SnackBar(
+                  content: Text('${added.name} ajouté au stock'),
+                  action: SnackBarAction(label: 'Suivant', onPressed: _scanProduct),
+                ));
               },
               child: const Text('Ajouter'),
             ),

@@ -120,6 +120,20 @@ class MealPlanRepository {
     await _mealPlansRef(familyId).doc(plan.id).update(updatedPlan.toFirestore());
   }
 
+  /// Ajoute un plat a un repas, sans toucher a ce qui y est deja
+  Future<void> addDish({
+    required String familyId,
+    required DateTime date,
+    required String mealType,
+    required DishAssignment dish,
+  }) async {
+    final plan = await getOrCreateMealPlan(familyId, MealPlan.getWeekStart(date));
+    final current = plan.getMealsForDate(date).getMeal(mealType) ?? MealAssignment();
+    await _mealPlansRef(familyId)
+        .doc(plan.id)
+        .update(plan.setMeal(date, mealType, current.addDish(dish)).toFirestore());
+  }
+
   /// Remove a meal from the plan
   Future<void> removeMeal({
     required String familyId,

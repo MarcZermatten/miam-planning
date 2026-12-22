@@ -41,8 +41,20 @@ class IngredientMatcher {
     return word;
   }
 
+  /// Noms composes dont le premier mot trompe : une pomme de terre n'est pas
+  /// une pomme, ni une patate douce une pomme de terre
+  static final _compounds = {
+    RegExp(r'\bpatates? douces?\b'): 'patatedouce',
+    RegExp(r'\b(?:pommes? de terre|patates?)\b'): 'pommedeterre',
+    RegExp(r'\bfruits? de mer\b'): 'fruitdemer',
+    RegExp(r'\bpetits?[ -]pois\b'): 'petitpois',
+    RegExp(r'\b(noix|laits?|cremes?) de coco\b'): 'coco',
+  };
+
   static List<String> _words(String name) {
-    return normalize(name)
+    var text = normalize(name);
+    _compounds.forEach((pattern, word) => text = text.replaceAll(pattern, word));
+    return text
         .split(RegExp(r"[\s'’\-,\.]+"))
         .where((w) => w.isNotEmpty && !_stopWords.contains(w))
         .map(_singular)
@@ -63,6 +75,9 @@ class IngredientMatcher {
     return headWord(a) == headWord(b) &&
         (wordsA.containsAll(wordsB) || wordsB.containsAll(wordsA));
   }
+
+  /// Le stock convient a la recette : meme nom, ou l'un precise l'autre
+  static bool isSame(String a, String b) => key(a) == key(b) || isVariant(a, b);
 
   /// Mot principal d'un nom d'ingredient ("tomates cerises" -> "tomate")
   static String headWord(String name) {

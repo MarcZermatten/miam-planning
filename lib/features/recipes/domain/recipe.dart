@@ -219,6 +219,20 @@ class Recipe {
     };
   }
 
+  /// Ingredients adaptes au nombre de personnes
+  List<Ingredient> ingredientsFor(int? people) {
+    if (people == null || people == servings || servings < 1) return ingredients;
+    return [
+      for (final i in ingredients)
+        Ingredient(
+          name: i.name,
+          amount: i.amount == null ? null : i.amount! * people / servings,
+          unit: i.unit,
+          isPantryStaple: i.isPantryStaple,
+        ),
+    ];
+  }
+
   /// Total time in minutes
   int get totalTime => prepTime + cookTime;
 
