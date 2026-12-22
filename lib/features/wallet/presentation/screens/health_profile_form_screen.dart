@@ -18,6 +18,9 @@ class _HealthProfileFormScreenState extends ConsumerState<HealthProfileFormScree
 
   late final TextEditingController _doctor;
   late final TextEditingController _insurance;
+  late final TextEditingController _clothes;
+  late final TextEditingController _shoes;
+  late final TextEditingController _sitter;
   DateTime? _birthDate;
   late String _bloodType;
   bool _saving = false;
@@ -28,6 +31,9 @@ class _HealthProfileFormScreenState extends ConsumerState<HealthProfileFormScree
     final m = widget.member;
     _doctor = TextEditingController(text: m.doctor ?? '');
     _insurance = TextEditingController(text: m.insuranceNumber ?? '');
+    _clothes = TextEditingController(text: m.clothesSize ?? '');
+    _shoes = TextEditingController(text: m.shoeSize ?? '');
+    _sitter = TextEditingController(text: m.sitterNote ?? '');
     _birthDate = m.birthDate;
     _bloodType = _bloodTypes.contains(m.bloodType) ? m.bloodType! : '';
   }
@@ -36,6 +42,9 @@ class _HealthProfileFormScreenState extends ConsumerState<HealthProfileFormScree
   void dispose() {
     _doctor.dispose();
     _insurance.dispose();
+    _clothes.dispose();
+    _shoes.dispose();
+    _sitter.dispose();
     super.dispose();
   }
 
@@ -53,6 +62,9 @@ class _HealthProfileFormScreenState extends ConsumerState<HealthProfileFormScree
           'doctor': _doctor.text.trim(),
           'insuranceNumber': _insurance.text.trim(),
           'bloodType': _bloodType,
+          'clothesSize': _clothes.text.trim(),
+          'shoeSize': _shoes.text.trim(),
+          'sitterNote': _sitter.text.trim(),
         },
       );
       if (mounted) Navigator.of(context).pop();
@@ -104,6 +116,37 @@ class _HealthProfileFormScreenState extends ConsumerState<HealthProfileFormScree
             ],
             onChanged: (b) => setState(() => _bloodType = b ?? ''),
           ),
+          const SizedBox(height: 16),
+          Row(
+            spacing: 12,
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _clothes,
+                  decoration: const InputDecoration(labelText: 'Taille habits'),
+                ),
+              ),
+              Expanded(
+                child: TextField(
+                  controller: _shoes,
+                  decoration: const InputDecoration(labelText: 'Pointure'),
+                ),
+              ),
+            ],
+          ),
+          if (widget.member.isKid) ...[
+            const SizedBox(height: 16),
+            TextField(
+              controller: _sitter,
+              minLines: 2,
+              maxLines: 5,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Pour la baby-sitter',
+                hintText: 'Coucher à 20 h, doudou, veilleuse…',
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           Text(
             'Les allergies se règlent dans « Ma famille ».',

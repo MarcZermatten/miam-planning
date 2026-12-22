@@ -28,6 +28,9 @@ class FamilyMember {
   final String? doctor; // Pediatre / medecin traitant
   final String? insuranceNumber; // N. d'assure caisse maladie
   final String? bloodType;
+  final String? clothesSize;
+  final String? shoeSize;
+  final String? sitterNote; // Coucher, doudou... pour la baby-sitter
 
   FamilyMember({
     required this.id,
@@ -47,6 +50,9 @@ class FamilyMember {
     this.doctor,
     this.insuranceNumber,
     this.bloodType,
+    this.clothesSize,
+    this.shoeSize,
+    this.sitterNote,
   });
 
   /// Membre sans compte (enfant ajoute par un parent)
@@ -75,6 +81,9 @@ class FamilyMember {
       doctor: data['doctor'] as String?,
       insuranceNumber: data['insuranceNumber'] as String?,
       bloodType: data['bloodType'] as String?,
+      clothesSize: data['clothesSize'] as String?,
+      shoeSize: data['shoeSize'] as String?,
+      sitterNote: data['sitterNote'] as String?,
     );
   }
 
@@ -96,6 +105,9 @@ class FamilyMember {
       'doctor': doctor,
       'insuranceNumber': insuranceNumber,
       'bloodType': bloodType,
+      'clothesSize': clothesSize,
+      'shoeSize': shoeSize,
+      'sitterNote': sitterNote,
     };
   }
 
@@ -133,6 +145,9 @@ class FamilyMember {
       doctor: doctor ?? this.doctor,
       insuranceNumber: insuranceNumber ?? this.insuranceNumber,
       bloodType: bloodType ?? this.bloodType,
+      clothesSize: clothesSize,
+      shoeSize: shoeSize,
+      sitterNote: sitterNote,
     );
   }
 }

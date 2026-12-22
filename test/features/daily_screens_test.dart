@@ -22,6 +22,7 @@ import 'package:popote/features/dishes/domain/dish.dart';
 import 'package:popote/features/family/data/family_repository.dart';
 import 'package:popote/features/family/domain/family.dart' as fam;
 import 'package:popote/features/family/domain/family_member.dart';
+import 'package:popote/features/family/presentation/screens/sitter_sheet_screen.dart';
 import 'package:popote/features/meal_plan/data/meal_plan_repository.dart';
 import 'package:popote/features/meal_plan/data/meal_statistics_provider.dart';
 import 'package:popote/features/meal_plan/domain/meal_plan.dart';
@@ -39,7 +40,6 @@ import 'package:popote/features/shopping/data/shopping_repository.dart';
 import 'package:popote/features/shopping/domain/meal_shopping.dart';
 import 'package:popote/features/shopping/domain/shopping_item.dart';
 import 'package:popote/features/shopping/presentation/shopping_list_screen.dart';
-import 'package:popote/features/dishes/data/dish_repository.dart';
 import 'package:popote/features/meal_plan/presentation/screens/meal_ideas_screen.dart';
 import 'package:popote/features/shopping/data/recurring_repository.dart';
 import 'package:popote/features/shopping/domain/recurring_item.dart';
@@ -615,6 +615,14 @@ void main() {
       expect(find.text('Ajouter aux courses'), findsOneWidget);
     });
   }
+
+  testWidgets('fiche baby-sitter', (tester) async {
+    await _pump(tester, const SitterSheetScreen());
+    await tester.enterText(find.byType(TextField), 'Marc : 079 000 00 00');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('ZOÉ, '), findsOneWidget);
+    await _capture(tester, '50-babysitter');
+  });
 
   testWidgets('articles recurrents', (tester) async {
     final fakes = await _pump(tester, const RecurringItemsScreen());

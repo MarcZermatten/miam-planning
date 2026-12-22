@@ -198,49 +198,4 @@ class MealPlanRepository {
     });
   }
 
-  /// Get recipes used in a date range (for shopping list generation)
-  Future<List<String>> getRecipeIdsForDateRange({
-    required String familyId,
-    required DateTime startDate,
-    required DateTime endDate,
-  }) async {
-    final recipeIds = <String>{};
-
-    // Get all weeks that overlap with the date range
-    var currentWeekStart = MealPlan.getWeekStart(startDate);
-    final lastWeekStart = MealPlan.getWeekStart(endDate);
-
-    while (!currentWeekStart.isAfter(lastWeekStart)) {
-      final weekId = MealPlan.getWeekId(currentWeekStart);
-      final query = await _mealPlansRef(familyId)
-          .where('weekId', isEqualTo: weekId)
-          .limit(1)
-          .get();
-
-      if (query.docs.isNotEmpty) {
-        final plan = MealPlan.fromFirestore(query.docs.first);
-
-        plan.days.forEach((dateKey, dayMeals) {
-          final parts = dateKey.split('-');
-          final date = DateTime(
-            int.parse(parts[0]),
-            int.parse(parts[1]),
-            int.parse(parts[2]),
-          );
-
-          if (!date.isBefore(startDate) && !date.isAfter(endDate)) {
-            dayMeals.meals.forEach((_, assignment) {
-              if (assignment != null) {
-                recipeIds.add(assignment.recipeId);
-              }
-            });
-          }
-        });
-      }
-
-      currentWeekStart = MealPlan.addDays(currentWeekStart, 7);
-    }
-
-    return recipeIds.toList();
-  }
 }

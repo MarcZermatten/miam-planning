@@ -49,9 +49,25 @@ class NotificationService {
   }
 
   /// Handle notification tap
-  static void _onNotificationTapped(NotificationResponse response) {
-    debugPrint('Notification tapped: ${response.payload}');
-    // TODO: Navigate to appropriate screen based on payload
+  static void _onNotificationTapped(NotificationResponse response) =>
+      onRoute?.call(routeFor(response.payload));
+
+  /// Appele avec l'ecran a ouvrir quand on touche une notification
+  static void Function(String? route)? onRoute;
+
+  static String? routeFor(String? payload) => switch (payload) {
+        'meal' => '/planner',
+        'agenda' => '/agenda',
+        'wallet' => '/wallet?tab=1',
+        _ => null,
+      };
+
+  /// Ecran demande si l'application a ete ouverte par une notification
+  Future<String?> launchRoute() async {
+    final details = await _notifications.getNotificationAppLaunchDetails();
+    return details?.didNotificationLaunchApp ?? false
+        ? routeFor(details!.notificationResponse?.payload)
+        : null;
   }
 
   /// Request notification permissions (Android 13+)
@@ -76,36 +92,6 @@ class NotificationService {
       }
     }
     return true;
-  }
-
-  /// Show an immediate notification
-  Future<void> showNotification({
-    required int id,
-    required String title,
-    required String body,
-    String? payload,
-  }) async {
-    const androidDetails = AndroidNotificationDetails(
-      'popote_channel',
-      'Popote',
-      channelDescription: 'Notifications pour Popote',
-      importance: Importance.high,
-      priority: Priority.high,
-      icon: '@mipmap/ic_launcher',
-    );
-
-    const iosDetails = DarwinNotificationDetails(
-      presentAlert: true,
-      presentBadge: true,
-      presentSound: true,
-    );
-
-    const details = NotificationDetails(
-      android: androidDetails,
-      iOS: iosDetails,
-    );
-
-    await _notifications.show(id, title, body, details, payload: payload);
   }
 
   /// Schedule a notification for a specific time
@@ -157,11 +143,6 @@ class NotificationService {
     await _notifications.cancel(id);
   }
 
-  /// Cancel all notifications
-  Future<void> cancelAllNotifications() async {
-    await _notifications.cancelAll();
-  }
-
   /// Get pending notifications
   Future<List<PendingNotificationRequest>> getPendingNotifications() async {
     return await _notifications.pendingNotificationRequests();
@@ -173,7 +154,6 @@ class NotificationIds {
   /// Anciens rappels quotidiens (jusqu'a la v1.6.0), encore annules au
   /// demarrage car ils sonnaient meme quand le repas etait planifie
   static const int breakfastReminder = 1;
-  static const int lunchReminder = 2;
   static const int dinnerReminder = 3;
 
   /// Plage reservee aux rappels de repas

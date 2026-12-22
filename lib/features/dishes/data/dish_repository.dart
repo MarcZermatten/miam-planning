@@ -97,11 +97,6 @@ class DishRepository {
     await _dishesCollection(familyId).doc(dish.id).update(dish.toFirestore());
   }
 
-  /// Delete a dish
-  Future<void> deleteDish(String familyId, String dishId) async {
-    await _dishesCollection(familyId).doc(dishId).delete();
-  }
-
   /// Add portions to freezer
   /// Transaction: deux membres de la famille peuvent modifier le meme plat
   /// en meme temps sans s'ecraser mutuellement
@@ -172,65 +167,11 @@ class DishRepository {
     });
   }
 
-  /// Link a recipe to a dish
-  Future<void> linkRecipe({
-    required String familyId,
-    required String dishId,
-    required String recipeId,
-  }) async {
-    final dish = await getDish(familyId, dishId);
-    if (dish == null) return;
-
-    final updated = dish.addRecipe(recipeId);
-    await updateDish(familyId, updated);
-  }
-
-  /// Unlink a recipe from a dish
-  Future<void> unlinkRecipe({
-    required String familyId,
-    required String dishId,
-    required String recipeId,
-  }) async {
-    final dish = await getDish(familyId, dishId);
-    if (dish == null) return;
-
-    final updated = dish.removeRecipe(recipeId);
-    await updateDish(familyId, updated);
-  }
-
-  /// Update dish image
-  Future<void> updateImage({
-    required String familyId,
-    required String dishId,
-    required String? imageUrl,
-  }) async {
-    await _dishesCollection(familyId).doc(dishId).update({
-      'imageUrl': imageUrl,
-    });
-  }
-
-  /// Search dishes by name
-  Future<List<Dish>> searchDishes(String familyId, String query) async {
-    final queryLower = query.toLowerCase();
-    final snapshot = await _dishesCollection(familyId).get();
-
-    return snapshot.docs
-        .map(Dish.fromFirestore)
-        .where((dish) => dish.name.toLowerCase().contains(queryLower))
-        .toList();
-  }
 }
 
 /// Provider for DishRepository
 final dishRepositoryProvider = Provider<DishRepository>((ref) {
   return DishRepository();
-});
-
-/// Provider for all dishes in the current family
-final familyDishesProvider = StreamProvider<List<Dish>>((ref) {
-  final familyId = ref.watch(currentFamilyIdProvider);
-  if (familyId == null) return Stream.value([]);
-  return ref.watch(dishRepositoryProvider).watchDishes(familyId);
 });
 
 /// Provider for frozen dishes only
@@ -240,16 +181,3 @@ final frozenDishesProvider = StreamProvider<List<Dish>>((ref) {
   return ref.watch(dishRepositoryProvider).watchFrozenDishes(familyId);
 });
 
-/// Provider for dishes by category
-final dishesByCategoryProvider = StreamProvider.family<List<Dish>, DishCategory>((ref, category) {
-  final familyId = ref.watch(currentFamilyIdProvider);
-  if (familyId == null) return Stream.value([]);
-  return ref.watch(dishRepositoryProvider).watchDishesByCategory(familyId, category);
-});
-
-/// Provider for dishes by meal type
-final dishesByMealTypeProvider = StreamProvider.family<List<Dish>, MealType>((ref, mealType) {
-  final familyId = ref.watch(currentFamilyIdProvider);
-  if (familyId == null) return Stream.value([]);
-  return ref.watch(dishRepositoryProvider).watchDishesByMealType(familyId, mealType);
-});

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_surface">#FFFFFF</color>
+    <color name="widget_text">#1A252A</color>
+    <color name="widget_accent">#00796B</color>
+    <string name="today_widget_label">Aujourd\'hui</string>
+    <string name="today_widget_description">Agenda, poubelles, tâches et repas du jour</string>
+    <string name="shopping_widget_label">Courses</string>
+    <string name="shopping_widget_description">Ce qu\'il reste à acheter</string>
+</resources>

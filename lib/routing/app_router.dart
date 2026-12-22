@@ -15,7 +15,9 @@ import '../features/pantry/presentation/pantry_screen.dart';
 import '../features/shopping/presentation/shopping_list_screen.dart';
 import '../features/family/presentation/screens/family_settings_screen.dart';
 import '../features/family/presentation/screens/family_setup_screen.dart';
+import '../core/providers/launch_route_provider.dart';
 import '../features/agenda/presentation/agenda_screen.dart';
+import '../features/home_widgets/home_widgets_service.dart';
 import '../features/meal_plan/presentation/screens/meal_ideas_screen.dart';
 import '../features/tasks/presentation/tasks_screen.dart';
 import '../features/wallet/presentation/screens/wallet_screen.dart';
@@ -142,16 +144,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 });
 
 /// Main shell with bottom navigation and swipe support
-class MainShell extends StatefulWidget {
+class MainShell extends ConsumerStatefulWidget {
   final Widget child;
 
   const MainShell({super.key, required this.child});
 
   @override
-  State<MainShell> createState() => _MainShellState();
+  ConsumerState<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends ConsumerState<MainShell> {
   late PageController _pageController;
   int _currentIndex = 0;
 
@@ -190,6 +192,21 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(homeWidgetsBootstrapProvider);
+    ref.watch(launchRouteBootstrapProvider);
+    final requested = ref.watch(launchRouteProvider);
+    if (requested != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || ref.read(launchRouteProvider) == null) return;
+        ref.read(launchRouteProvider.notifier).state = null;
+        if (_routes.contains(requested)) {
+          context.go(requested);
+        } else {
+          context.push(requested);
+        }
+      });
+    }
+
     return Scaffold(
       body: PageView(
         controller: _pageController,

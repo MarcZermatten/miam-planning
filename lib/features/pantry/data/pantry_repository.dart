@@ -1,6 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/utils/ingredient_matcher.dart';
 import '../../family/data/family_repository.dart';
 import '../domain/pantry_item.dart';
 
@@ -14,16 +13,6 @@ final pantryItemsProvider = StreamProvider<List<PantryItem>>((ref) {
   final familyId = ref.watch(currentFamilyIdProvider);
   if (familyId == null) return Stream.value([]);
   return ref.watch(pantryRepositoryProvider).watchPantryItems(familyId);
-});
-
-/// Ingredients de base (staples) seulement
-final pantryStaplesProvider = Provider<List<PantryItem>>((ref) {
-  final items = ref.watch(pantryItemsProvider);
-  return items.when(
-    data: (list) => list.where((i) => i.isStaple).toList(),
-    loading: () => [],
-    error: (_, __) => [],
-  );
 });
 
 /// Pantry repository for Firestore operations
@@ -136,22 +125,4 @@ class PantryRepository {
     await batch.commit();
   }
 
-  /// Check if ingredient is available in pantry
-  Future<bool> hasIngredient(String familyId, String ingredientName) async {
-    final snapshot = await _pantryRef(familyId).get();
-
-    return snapshot.docs.any((doc) {
-      final name = (doc.data()['name'] as String?) ?? '';
-      return name.isNotEmpty && IngredientMatcher.matches(name, ingredientName);
-    });
-  }
-
-  /// Get list of available ingredient names
-  Future<Set<String>> getAvailableIngredientNames(String familyId) async {
-    final snapshot = await _pantryRef(familyId).get();
-    return snapshot.docs
-        .map((doc) => (doc.data()['name'] as String?)?.toLowerCase().trim() ?? '')
-        .where((name) => name.isNotEmpty)
-        .toSet();
-  }
 }

@@ -65,15 +65,4 @@ class QuickDishRepository {
     });
   }
 
-  /// Delete a quick dish
-  Future<void> deleteQuickDish(String familyId, String quickDishId) async {
-    await _quickDishesRef(familyId).doc(quickDishId).delete();
-  }
-
-  /// Update a quick dish
-  Future<void> updateQuickDish(String familyId, QuickDish quickDish) async {
-    await _quickDishesRef(familyId)
-        .doc(quickDish.id)
-        .update(quickDish.toFirestore());
-  }
 }

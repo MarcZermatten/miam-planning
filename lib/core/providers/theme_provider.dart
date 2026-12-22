@@ -56,11 +56,3 @@ class ThemeModeNotifier extends StateNotifier<ThemeMode> {
   }
 }
 
-/// Helper provider pour savoir si le mode sombre est actif
-final isDarkModeProvider = Provider.family<bool, BuildContext>((ref, context) {
-  final themeMode = ref.watch(themeModeProvider);
-  if (themeMode == ThemeMode.system) {
-    return MediaQuery.platformBrightnessOf(context) == Brightness.dark;
-  }
-  return themeMode == ThemeMode.dark;
-});

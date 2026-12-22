@@ -168,27 +168,6 @@ class QuantityUtils {
     return '$numStr $unit';
   }
 
-  /// Aggregate quantities (for shopping list)
-  static List<AggregatedQuantity> aggregateQuantities(
-    List<ParsedQuantity> quantities,
-  ) {
-    final byUnit = <String, double>{};
-
-    for (final q in quantities) {
-      final unit = q.unit ?? 'pc';
-      final normalized = normalizeUnit(unit) ?? unit;
-      byUnit[normalized] = (byUnit[normalized] ?? 0) + q.amount;
-    }
-
-    return byUnit.entries.map((e) {
-      final optimized = optimizeDisplay(e.value, e.key);
-      return AggregatedQuantity(
-        amount: optimized.amount,
-        unit: optimized.unit ?? e.key,
-        displayText: formatQuantity(optimized.amount, optimized.unit),
-      );
-    }).toList();
-  }
 }
 
 /// Unit categories

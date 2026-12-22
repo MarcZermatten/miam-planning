@@ -3,7 +3,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide Family;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/providers/theme_provider.dart';
-import '../../../features/auth/data/auth_repository.dart';
 import '../domain/family.dart';
 import '../domain/family_member.dart';
 
@@ -14,17 +13,7 @@ final firestoreProvider = Provider<FirebaseFirestore>((ref) {
 
 /// Family repository provider
 final familyRepositoryProvider = Provider<FamilyRepository>((ref) {
-  return FamilyRepository(
-    ref.watch(firestoreProvider),
-    ref.watch(firebaseAuthProvider),
-  );
-});
-
-/// Current user's families stream
-final userFamiliesProvider = StreamProvider<List<Family>>((ref) {
-  final user = ref.watch(currentUserProvider);
-  if (user == null) return Stream.value([]);
-  return ref.watch(familyRepositoryProvider).getUserFamilies(user.uid);
+  return FamilyRepository(ref.watch(firestoreProvider));
 });
 
 /// Current selected family ID - persisted with SharedPreferences
@@ -109,9 +98,8 @@ final filterPickyEaterProvider = StateProvider<bool>((ref) => false);
 /// Family repository for Firestore operations
 class FamilyRepository {
   final FirebaseFirestore _firestore;
-  final dynamic _auth;
 
-  FamilyRepository(this._firestore, this._auth);
+  FamilyRepository(this._firestore);
 
   CollectionReference<Map<String, dynamic>> get _familiesRef =>
       _firestore.collection('families');

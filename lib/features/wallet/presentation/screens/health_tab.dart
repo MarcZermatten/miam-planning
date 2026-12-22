@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../family/data/family_repository.dart';
+import '../../../family/presentation/screens/sitter_sheet_screen.dart';
 import '../../../family/domain/family_member.dart';
 import '../../../family/domain/member_colors.dart';
 import '../../data/wallet_repository.dart';
@@ -112,6 +113,16 @@ class HealthTab extends ConsumerWidget {
         ),
         const SizedBox(height: 8),
         _ProfileCard(member: member, color: MemberColors.of(member, members)),
+        if (members.any((m) => m.isKid)) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const SitterSheetScreen()),
+            ),
+            icon: const Icon(Icons.child_care),
+            label: const Text('Fiche baby-sitter'),
+          ),
+        ],
         if (upcoming.isNotEmpty) ...[
           const _SectionTitle('À prévoir'),
           for (final e in upcoming)
@@ -196,6 +207,9 @@ class _ProfileCard extends StatelessWidget {
       if (filled(member.insuranceNumber) != null)
         ("N° d'assuré", filled(member.insuranceNumber)!),
       if (filled(member.bloodType) != null) ('Groupe sanguin', filled(member.bloodType)!),
+      if (filled(member.clothesSize) != null) ('Taille habits', filled(member.clothesSize)!),
+      if (filled(member.shoeSize) != null) ('Pointure', filled(member.shoeSize)!),
+      if (filled(member.sitterNote) != null) ('Baby-sitter', filled(member.sitterNote)!),
       if (member.allergies.isNotEmpty)
         ('Allergies', member.allergies.map((a) => a.replaceAll('_', ' ')).join(', ')),
     ];
