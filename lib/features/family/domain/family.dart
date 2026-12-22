@@ -66,12 +66,16 @@ class FamilySettings {
   /// dayOfWeek: 1=Monday, 7=Sunday
   final Set<String> disabledMealSlots;
 
+  /// Secteur de ramassage des dechets (Gland) : 'north', 'south' ou null
+  final String? wasteSector;
+
   FamilySettings({
     List<String>? enabledMeals,
     this.weekStartDay = 1,
     this.notificationsEnabled = false,
     this.reminderMinutesBefore = 60, // Default: 1 hour before
     Set<String>? disabledMealSlots,
+    this.wasteSector,
   }) : enabledMeals = enabledMeals ?? ['lunch', 'dinner'],
        disabledMealSlots = disabledMealSlots ?? {};
 
@@ -82,6 +86,7 @@ class FamilySettings {
       notificationsEnabled: map['notificationsEnabled'] ?? false,
       reminderMinutesBefore: map['reminderMinutesBefore'] ?? 60,
       disabledMealSlots: Set<String>.from(map['disabledMealSlots'] ?? []),
+      wasteSector: map['wasteSector'] as String?,
     );
   }
 
@@ -92,6 +97,7 @@ class FamilySettings {
       'notificationsEnabled': notificationsEnabled,
       'reminderMinutesBefore': reminderMinutesBefore,
       'disabledMealSlots': disabledMealSlots.toList(),
+      'wasteSector': wasteSector,
     };
   }
 
@@ -101,6 +107,7 @@ class FamilySettings {
     bool? notificationsEnabled,
     int? reminderMinutesBefore,
     Set<String>? disabledMealSlots,
+    String? Function()? wasteSector,
   }) {
     return FamilySettings(
       enabledMeals: enabledMeals ?? this.enabledMeals,
@@ -108,6 +115,7 @@ class FamilySettings {
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
       reminderMinutesBefore: reminderMinutesBefore ?? this.reminderMinutesBefore,
       disabledMealSlots: disabledMealSlots ?? this.disabledMealSlots,
+      wasteSector: wasteSector != null ? wasteSector() : this.wasteSector,
     );
   }
 

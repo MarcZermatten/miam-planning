@@ -180,6 +180,11 @@ class NotificationIds {
   static const int mealFirst = 100;
   static const int mealLast = 199;
 
+  /// Plage reservee a l'agenda, aux poubelles et aux taches. Android limite
+  /// une application a 500 alarmes : on reste bien en dessous.
+  static const int agendaFirst = 21000;
+  static const int agendaLast = 21149;
+
   /// Plage reservee aux rappels du portefeuille (echeances, sante)
   static const int walletFirst = 20000;
   static const int walletLast = 20999;

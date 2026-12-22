@@ -10,10 +10,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:popote/core/providers/theme_provider.dart';
 import 'package:popote/core/services/meal_reminder_service.dart';
 import 'package:popote/core/theme/app_theme.dart';
+import 'package:popote/features/agenda/data/agenda_reminder_service.dart';
+import 'package:popote/features/agenda/data/agenda_repository.dart';
+import 'package:popote/features/agenda/data/phone_calendar.dart';
+import 'package:popote/features/agenda/domain/agenda_entry.dart';
+import 'package:popote/features/agenda/domain/family_event.dart';
+import 'package:popote/features/agenda/presentation/agenda_screen.dart';
 import 'package:popote/features/auth/data/auth_repository.dart';
 import 'package:popote/features/dishes/data/dish_repository.dart';
 import 'package:popote/features/dishes/domain/dish.dart';
 import 'package:popote/features/family/data/family_repository.dart';
+import 'package:popote/features/family/domain/family.dart' as fam;
+import 'package:popote/features/family/domain/family_member.dart';
 import 'package:popote/features/meal_plan/data/meal_plan_repository.dart';
 import 'package:popote/features/meal_plan/data/meal_statistics_provider.dart';
 import 'package:popote/features/meal_plan/domain/meal_plan.dart';
@@ -31,6 +39,9 @@ import 'package:popote/features/shopping/data/shopping_repository.dart';
 import 'package:popote/features/shopping/domain/meal_shopping.dart';
 import 'package:popote/features/shopping/domain/shopping_item.dart';
 import 'package:popote/features/shopping/presentation/shopping_list_screen.dart';
+import 'package:popote/features/tasks/data/task_repository.dart';
+import 'package:popote/features/tasks/domain/household_task.dart';
+import 'package:popote/features/tasks/presentation/tasks_screen.dart';
 import 'package:popote/features/wallet/data/wallet_reminder_service.dart';
 import 'package:popote/features/wallet/data/wallet_repository.dart';
 import 'package:popote/features/wine/data/wine_repository.dart';
@@ -50,6 +61,9 @@ class _Recorder {
     return Future<void>.value();
   }
 
+  Object? positional(String method, int index) =>
+      calls[method]!.positionalArguments[index];
+
   Object? named(String method, String argument) =>
       calls[method]!.namedArguments[Symbol(argument)];
 }
@@ -60,6 +74,16 @@ class _FakePantry extends _Recorder implements PantryRepository {
 }
 
 class _FakeWine extends _Recorder implements WineRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => record(invocation);
+}
+
+class _FakeAgenda extends _Recorder implements AgendaRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => record(invocation);
+}
+
+class _FakeTasks extends _Recorder implements TaskRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) => record(invocation);
 }
@@ -129,6 +153,38 @@ final _shopping = [
   ShoppingItem(id: 's2', name: 'Lait', category: ShoppingCategory.produitsFrais, addedAt: _today),
 ];
 
+final _members = [
+  FamilyMember(id: 'p1', odauyX6H2Z: 'u1', name: 'Marc', role: FamilyRole.admin, joinedAt: DateTime(2025)),
+  FamilyMember(
+      id: 'k1',
+      odauyX6H2Z: '',
+      name: 'Zoé',
+      role: FamilyRole.child,
+      isKid: true,
+      joinedAt: DateTime(2025, 1, 2),
+      birthDate: DateTime(_today.year - 5, _today.month, _today.day + 3)),
+];
+
+final _events = [
+  FamilyEvent(
+    id: 'e1',
+    title: 'Piscine',
+    start: DateTime(_today.year, _today.month, _today.day, 16, 30),
+    end: DateTime(_today.year, _today.month, _today.day, 17, 30),
+    memberIds: const ['k1'],
+    place: 'Piscine de Nyon',
+    repeat: EventRepeat.weekly,
+    createdAt: _today,
+  ),
+];
+
+final _tasks = [
+  HouseholdTask(id: 't1', title: 'Filtre de la hotte', dueDate: _inDays(-4), repeatEvery: 3, repeatUnit: TaskUnit.months, memberId: 'p1', createdAt: _today),
+  HouseholdTask(id: 't2', title: 'Changer les draps', dueDate: _inDays(1), repeatEvery: 2, createdAt: _today),
+  HouseholdTask(id: 't3', title: 'Appeler le garage', createdAt: _today),
+  HouseholdTask(id: 't4', title: 'Déclaration cantine', doneAt: _inDays(-1), createdAt: _today),
+];
+
 /// Retour du magasin
 final _bought = [
   ShoppingItem(id: 'b1', name: 'Tomates', category: ShoppingCategory.fruitsLegumes, quantity: 4, isChecked: true, addedAt: _today),
@@ -192,6 +248,8 @@ class _Fakes {
   final pantry = _FakePantry();
   final wine = _FakeWine();
   final shopping = _FakeShopping();
+  final agenda = _FakeAgenda();
+  final tasks = _FakeTasks();
 }
 
 Future<_Fakes> _pump(WidgetTester tester, Widget home,
@@ -229,8 +287,28 @@ Future<_Fakes> _pump(WidgetTester tester, Widget home,
         shoppingItemsProvider.overrideWith((ref) => Stream.value(shopping ?? _shopping)),
         shoppingHistoryProvider
             .overrideWith((ref) => Stream.value(['Café', 'Pâtes', 'Décafeiné'])),
-        currentFamilyProvider.overrideWith((ref) => Stream.value(null)),
-        familyMembersProvider.overrideWith((ref) => Stream.value(const [])),
+        currentFamilyProvider.overrideWith((ref) => Stream.value(fam.Family(
+              id: 'f1',
+              name: 'Famille',
+              createdBy: 'u1',
+              createdAt: _today,
+              settings: fam.FamilySettings(wasteSector: 'south'),
+            ))),
+        familyMembersProvider.overrideWith((ref) => Stream.value(_members)),
+        agendaRepositoryProvider.overrideWithValue(fakes.agenda),
+        taskRepositoryProvider.overrideWithValue(fakes.tasks),
+        familyEventsProvider.overrideWith((ref) => Stream.value(_events)),
+        householdTasksProvider.overrideWith((ref) => Stream.value(_tasks)),
+        phoneEventsProvider.overrideWith((ref) async => [
+              PhoneEvent(
+                id: 'g1',
+                title: 'Dentiste',
+                start: DateTime(_today.year, _today.month, _today.day + 1, 8, 15),
+                end: DateTime(_today.year, _today.month, _today.day + 1, 9),
+                allDay: false,
+              ),
+            ]),
+        agendaReminderBootstrapProvider.overrideWith((ref) {}),
         familyRecipesProvider.overrideWith((ref) => Stream.value(
             [_recipe('r1', 'Croûte au fromage', 15), _recipe('r2', 'Papet vaudois', 90), _gratin])),
         reminderBootstrapProvider.overrideWith((ref) {}),
@@ -463,6 +541,70 @@ void main() {
   testWidgets('courses sans article coche : pas de bouton Ranger', (tester) async {
     await _pump(tester, const ShoppingListScreen());
     expect(find.text('Ranger les achats au stock'), findsNothing);
+  });
+
+  for (final dark in [false, true]) {
+    testWidgets('agenda ${dark ? 'sombre' : 'clair'}', (tester) async {
+      await _pump(tester, const AgendaScreen(), dark: dark);
+      expect(find.text('Piscine'), findsWidgets);
+      expect(find.text('Dentiste'), findsOneWidget);
+      await _capture(tester, dark ? '41-agenda-sombre' : '40-agenda');
+    });
+  }
+
+  testWidgets('agenda : creer un evenement, retirer un jour d une serie', (tester) async {
+    final fakes = await _pump(tester, const AgendaScreen());
+    await tester.tap(find.byTooltip('Nouvel événement'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'Titre'), 'Pédiatre');
+    await tester.tap(find.text('Zoé'));
+    await tester.pumpAndSettle();
+    await _capture(tester, '42-evenement');
+    await tester.scrollUntilVisible(find.text('Enregistrer'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+    final saved = fakes.agenda.positional('save', 1) as FamilyEvent;
+    expect((saved.title, saved.memberIds.join(), saved.reminderMinutes), ('Pédiatre', 'k1', 60));
+
+    await tester.tap(find.text('Piscine').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Supprimer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Seulement'));
+    await tester.pumpAndSettle();
+    expect((fakes.agenda.positional('save', 1) as FamilyEvent).skipped, [_inDays(0)]);
+  });
+
+  testWidgets('agenda : reglages', (tester) async {
+    await _pump(tester, const AgendaScreen());
+    await tester.tap(find.byTooltip('Réglages'));
+    await tester.pumpAndSettle();
+    await _capture(tester, '43-agenda-reglages');
+    expect(find.text('Choisir mes agendas'), findsOneWidget);
+  });
+
+  testWidgets('taches : groupes, faire, annuler, creer', (tester) async {
+    final fakes = await _pump(tester, const TasksScreen());
+    _expectOrder(tester, ['En retard', 'Filtre de la hotte', 'Dans les 7 jours', 'Sans date', 'Terminées']);
+    await _capture(tester, '44-taches');
+    await tester.tap(find.byTooltip('Marquer comme fait').first);
+    await tester.pumpAndSettle();
+    final done = fakes.tasks.positional('save', 1) as HouseholdTask;
+    expect(done.dueDate!.isAfter(_inDays(80)), isTrue);
+    await tester.tap(find.text('Annuler'));
+    await tester.pumpAndSettle();
+    expect((fakes.tasks.positional('save', 1) as HouseholdTask).dueDate, _inDays(-4));
+
+    await tester.tap(find.byTooltip('Nouvelle tâche'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'Tâche'), 'Pneus');
+    await tester.tap(find.text('Revient régulièrement'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'Tous les'), '6');
+    await _capture(tester, '45-tache');
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+    expect((fakes.tasks.positional('save', 1) as HouseholdTask).repeatEvery, 6);
   });
 
   for (final dark in [false, true]) {

@@ -13,6 +13,8 @@ import '../../domain/meal_plan.dart';
 import '../widgets/freezer_card.dart';
 import '../widgets/meal_stats_card.dart';
 import '../widgets/wines_alert_card.dart';
+import '../../../agenda/data/agenda_reminder_service.dart';
+import '../../../agenda/presentation/today_card.dart';
 import '../../../wallet/data/wallet_reminder_service.dart';
 import '../../../wallet/presentation/widgets/deadlines_card.dart';
 
@@ -25,6 +27,8 @@ class HomeScreen extends ConsumerWidget {
     ref.watch(reminderBootstrapProvider);
     // Rappels du portefeuille (echeances de documents, sante)
     ref.watch(walletReminderBootstrapProvider);
+    // Agenda, poubelles et taches
+    ref.watch(agendaReminderBootstrapProvider);
 
     final today = DateTime.now();
     final dayName = AppConstants.weekDays[today.weekday - 1];
@@ -64,11 +68,6 @@ class HomeScreen extends ConsumerWidget {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.wallet_outlined),
-            tooltip: 'Portefeuille',
-            onPressed: () => context.push(AppRoutes.wallet),
-          ),
-          IconButton(
             icon: const Icon(Icons.family_restroom),
             tooltip: 'Ma famille',
             onPressed: () => context.push(AppRoutes.familySettings),
@@ -94,6 +93,9 @@ class HomeScreen extends ConsumerWidget {
                   ),
             ),
             const SizedBox(height: 24),
+
+            // Agenda et taches d'aujourd'hui et de demain
+            const TodayCard(),
 
             // Today's meals (from actual meal plan)
             const Text(
@@ -171,10 +173,20 @@ class HomeScreen extends ConsumerWidget {
                 Expanded(
                   child: _buildQuickAction(
                     context,
-                    'Ajouter recette',
-                    Icons.add_circle_outline,
+                    'Agenda',
+                    Icons.event_outlined,
                     context.colorPrimaryDark,
-                    () => context.push(AppRoutes.addRecipe),
+                    () => context.push(AppRoutes.agenda),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _buildQuickAction(
+                    context,
+                    'Tâches',
+                    Icons.checklist,
+                    context.colorPrimaryDark,
+                    () => context.push(AppRoutes.tasks),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -333,14 +345,14 @@ class HomeScreen extends ConsumerWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
           children: [
-            Icon(icon, color: color, size: 32),
+            Icon(icon, color: color, size: 28),
             const SizedBox(height: 8),
             Text(
               label,

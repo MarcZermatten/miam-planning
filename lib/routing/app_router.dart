@@ -15,6 +15,8 @@ import '../features/pantry/presentation/pantry_screen.dart';
 import '../features/shopping/presentation/shopping_list_screen.dart';
 import '../features/family/presentation/screens/family_settings_screen.dart';
 import '../features/family/presentation/screens/family_setup_screen.dart';
+import '../features/agenda/presentation/agenda_screen.dart';
+import '../features/tasks/presentation/tasks_screen.dart';
 import '../features/wallet/presentation/screens/wallet_screen.dart';
 
 /// Route names
@@ -33,6 +35,8 @@ class AppRoutes {
   static const shopping = '/shopping';
   static const familySettings = '/family';
   static const wallet = '/wallet';
+  static const agenda = '/agenda';
+  static const tasks = '/tasks';
 }
 
 /// App router configuration
@@ -106,6 +110,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.familySettings,
         builder: (context, state) => const FamilySettingsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.agenda,
+        builder: (context, state) => const AgendaScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.tasks,
+        builder: (context, state) => const TasksScreen(),
       ),
       GoRoute(
         path: AppRoutes.wallet,
